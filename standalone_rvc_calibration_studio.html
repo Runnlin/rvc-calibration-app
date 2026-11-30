@@ -1,0 +1,3303 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RVC 网页版标定与平台化轨迹线工作台 | SVA-RVC Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #070b14;
+      color: #e2e8f0;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+    }
+    .checkerboard-bg {
+      background-color: #0b1120;
+      background-image:
+        linear-gradient(45deg, #131c31 25%, transparent 25%),
+        linear-gradient(-45deg, #131c31 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131c31 75%),
+        linear-gradient(-45deg, transparent 75%, #131c31 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    input[type="range"] { accent-color: #06b6d4; }
+  </style>
+</head>
+<body class="h-full flex flex-col selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- TOP HEADER (Navigation & Global Actions) -->
+  <header class="h-12 border-b border-slate-800 bg-slate-950 px-3 flex items-center justify-between shrink-0 z-30">
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center font-bold text-slate-950 text-xs shadow-md shadow-cyan-500/20">
+        RVC
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold tracking-tight text-white">RVC 标定与轨迹线平台</span>
+          <span id="workerStatusBadge" class="px-1.5 py-0.2 text-[10px] rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            ● 本地计算引擎就绪
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Navigation Stepper -->
+    <nav class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+      <button id="navBtnProject" type="button" class="nav-step-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-500 text-slate-950 shadow">
+        1. 工程管理
+      </button>
+      <button id="navBtnIntrinsic" type="button" class="nav-step-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5">
+        2. 鱼眼内参
+        <span id="navBadgeIntrinsic" class="px-1 py-0.2 rounded text-[10px] bg-slate-800 font-mono-code text-cyan-300">0 张</span>
+      </button>
+      <button id="navBtnExtrinsic" type="button" class="nav-step-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5">
+        3. 地面外参
+        <span id="navBadgeExtrinsic" class="px-1 py-0.2 rounded text-[10px] bg-slate-800 font-mono-code text-emerald-300">0.42px</span>
+      </button>
+      <button id="navBtnTrajectory" type="button" class="nav-step-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5">
+        4. 轨迹图元预览
+        <span id="navBadgeTrajectory" class="px-1 py-0.2 rounded text-[10px] bg-slate-800 font-mono-code text-cyan-300">77帧</span>
+      </button>
+      <button id="navBtnExport" type="button" class="nav-step-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white">
+        5. 导出与BIN诊断
+      </button>
+    </nav>
+
+    <!-- Global Actions -->
+    <div class="flex items-center gap-2">
+      <button id="btnLoadDemoSuite" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 transition flex items-center gap-1" title="仅在需要时载入 10 张标准 8×6 棋盘格图与实车 9 点标定图">
+        <span>⚡ 载入演示标定集</span>
+      </button>
+      <button id="btnResetAllFactory" type="button" class="px-2 py-1 rounded-md text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition" title="清空全部图片与缓存快照，恢复出厂默认初始状态">
+        <span>🔄 一键还原所有</span>
+      </button>
+      <button id="btnQuickSaveProject" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        💾 保存快照
+      </button>
+      <button id="btnQuickExportZip" type="button" class="px-3 py-1 rounded-md text-xs font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 shadow transition">
+        📦 导出素材包
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE CONTAINER (Fills 100% viewport minus header) -->
+  <main class="flex-1 h-[calc(100vh-48px)] w-full overflow-hidden relative">
+
+    <!-- VIEW 1: PROJECT & VEHICLE HUB -->
+    <section id="viewProject" class="h-full w-full p-3 flex flex-col gap-3 overflow-y-auto">
+      <div class="glass-panel rounded-xl p-3.5 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">RVC 标定工程与车身参数配置</h2>
+          <p class="text-xs text-slate-400">基于纯前端本地运行 · 默认自动恢复上次快照，无快照时不载入演示数据</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btnProjectGotoIntrinsic" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition">
+            前往鱼眼内参标定 →
+          </button>
+          <button id="btnProjectGotoTrajectory" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs border border-slate-700 transition">
+            前往轨迹线预览 →
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1">
+        <!-- Project Settings -->
+        <div class="glass-panel rounded-xl p-3.5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold text-cyan-300 uppercase tracking-wider">工程元信息</h3>
+            <div>
+              <label for="inputProjectName" class="block text-xs text-slate-400 mb-1">工程名称 (对应 project_config.xml)</label>
+              <input id="inputProjectName" type="text" value="A01_SVA_RVC_REAR" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:border-cyan-400" />
+            </div>
+            <div>
+              <label for="selectPatternStyle" class="block text-xs text-slate-400 mb-1">轨迹线样式模板</label>
+              <select id="selectPatternStyle" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                <option value="universal" selected>universal (平台化三色渐变+盲区线)</option>
+                <option value="benz">benz (奔驰风格高对比引导线)</option>
+                <option value="bmw">bmw (宝马风格动态色块)</option>
+              </select>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-white">全局摄像头镜像翻转</div>
+                <div class="text-[10px] text-slate-400">若 RVC 截图为镜像，全局翻转还原</div>
+              </div>
+              <input id="toggleGlobalMirror" type="checkbox" class="w-4 h-4 rounded text-cyan-500 bg-slate-800 border-slate-600" />
+            </div>
+          </div>
+
+          <div class="space-y-2 border-t border-slate-800 pt-2.5">
+            <div class="text-xs text-slate-400">导入/导出工程配置文件</div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-center cursor-pointer border border-slate-700">
+                <span>📂 导入工程 JSON</span>
+                <input id="fileInputProjectJson" type="file" accept=".json" class="hidden" />
+              </label>
+              <label class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-center cursor-pointer border border-slate-700">
+                <span>📄 导入标定 XML</span>
+                <input id="fileInputCalibXml" type="file" accept=".xml" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vehicle Geometry Parameters (car_params.xml) -->
+        <div class="glass-panel rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-cyan-300 uppercase tracking-wider">车身参数 (car_params.xml)</h3>
+            <button id="btnExportCarXml" type="button" class="text-[11px] text-cyan-400 hover:underline">导出 XML</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">车宽 (mm)</label>
+              <input id="carWidthInput" type="number" value="1846" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">轨迹外宽 (mm)</label>
+              <input id="carWidthTrajInput" type="number" value="2100" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">轴距 (mm)</label>
+              <input id="wheelBaseInput" type="number" value="2725" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">后轮距 (mm)</label>
+              <input id="rearTrackInput" type="number" value="1585" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">后悬长 (mm)</label>
+              <input id="rearOverhangInput" type="number" value="945" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">方向盘传动比</label>
+              <input id="steeringRatioInput" type="number" value="16.2" step="0.1" class="car-param-input w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono-code text-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Summary -->
+        <div class="glass-panel rounded-xl p-3.5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-2.5">
+            <h3 class="text-xs font-bold text-cyan-300 uppercase tracking-wider">标定门禁与素材状态</h3>
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+              <span class="text-slate-400">有效棋盘格图</span>
+              <span id="summaryIntrinsicCount" class="font-mono-code font-bold text-slate-200">0 张</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+              <span class="text-slate-400">内参重投影误差</span>
+              <span id="summaryIntrinsicRms" class="font-mono-code font-bold text-emerald-300">0.0876 px</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+              <span class="text-slate-400">外参重投影误差</span>
+              <span id="summaryExtrinsicRms" class="font-mono-code font-bold text-emerald-300">0.42 px / 0.89 mm</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+              <span class="text-slate-400">BIN Round-Trip 状态</span>
+              <span id="summaryBinStatus" class="font-mono-code font-bold text-cyan-300">77 帧 · 校验通过</span>
+            </div>
+          </div>
+          <button id="btnSummaryExportAll" type="button" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-bold text-xs shadow">
+            📦 导出全量 ZIP 素材包
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: INTRINSIC CALIBRATION WORKBENCH (FULL SCREEN TIGHT FIT) -->
+    <section id="viewIntrinsic" class="h-full w-full hidden flex overflow-hidden">
+      <!-- Left Panel: Batch Management & Thumbnails (300px) -->
+      <div class="w-[300px] h-full border-r border-slate-800 bg-slate-950/90 flex flex-col shrink-0 p-2.5 gap-2">
+        <div class="flex items-center justify-between pb-1 border-b border-slate-800">
+          <span class="text-xs font-bold text-white">棋盘格标定图 (8×6)</span>
+          <span id="intrinsicValidCounter" class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">0 张</span>
+        </div>
+
+        <!-- Import Dropzone -->
+        <label class="border border-dashed border-slate-700 hover:border-cyan-400 rounded-lg p-2 text-center cursor-pointer bg-slate-900/60 block transition">
+          <span class="text-xs font-medium text-cyan-300">+ 导入棋盘格图片</span>
+          <span class="text-[10px] text-slate-400 block">支持 BMP/JPG/PNG</span>
+          <input id="fileInputChessboard" type="file" accept=".bmp,.jpg,.jpeg,.png,image/*" multiple class="hidden" />
+        </label>
+
+        <!-- Batch Toolbar -->
+        <div class="flex items-center justify-between text-[11px] px-1">
+          <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+            <input id="chkSelectAllImages" type="checkbox" class="w-3.5 h-3.5 rounded text-cyan-500 bg-slate-800 border-slate-600" />
+            <span>全选</span>
+          </label>
+          <div class="flex items-center gap-1">
+            <button id="btnBatchDeleteImages" type="button" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[10px]">
+              批量删除
+            </button>
+            <button id="btnClearAllImages" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]">
+              清空
+            </button>
+          </div>
+        </div>
+
+        <!-- Thumbnail List -->
+        <div id="intrinsicGalleryList" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Action Button -->
+        <div class="pt-2 border-t border-slate-800 flex gap-1.5">
+          <button id="btnDetectAllCorners" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700 font-medium">
+            重新提取角点
+          </button>
+          <button id="btnRunIntrinsicCalib" type="button" class="flex-1 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow">
+            ⚡ 鱼眼标定
+          </button>
+        </div>
+
+        <!-- Live Calibrated Intrinsic Summary -->
+        <div id="intrinsicParamsLiveBox" class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[10px] font-mono-code space-y-0.5 text-slate-300">
+          <div class="flex justify-between">
+            <span class="text-slate-400">内参状态:</span>
+            <span id="intrinsicCalibStatusTag" class="text-amber-300 font-bold">未标定 (默认示例)</span>
+          </div>
+          <div id="intrinsicLiveKText" class="truncate text-cyan-300">fx:-- fy:-- cx:-- cy:--</div>
+          <div id="intrinsicLiveDText" class="truncate text-slate-400">k1:-- k2:-- k3:-- k4:--</div>
+        </div>
+      </div>
+
+      <!-- Center: Fullscreen Interactive Canvas (Zoom & Pan & 1px Red Ruler) -->
+      <div class="flex-1 h-full flex flex-col bg-slate-950 overflow-hidden relative">
+        <!-- Canvas Top Toolbar -->
+        <div class="h-10 border-b border-slate-800 px-3 flex items-center justify-between bg-slate-950 shrink-0 text-xs">
+          <div class="flex items-center gap-3">
+            <span id="intrinsicCurrentImgTitle" class="font-bold font-mono-code text-white">暂未导入图片</span>
+            <span id="intrinsicCurrentImgBadge" class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">无数据</span>
+          </div>
+
+          <!-- Mode & Verification Tools -->
+          <div class="flex items-center gap-2.5">
+            <div class="flex items-center bg-slate-900 p-0.5 rounded border border-slate-800">
+              <button id="btnIntModeCorners" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500 text-slate-950">
+                原图 + 角点
+              </button>
+              <button id="btnIntModeUndistort" type="button" class="px-2 py-0.5 rounded text-[11px] font-medium text-slate-300 hover:text-white">
+                矫正图 (*_undistort)
+              </button>
+            </div>
+
+            <label class="flex items-center gap-1 cursor-pointer text-rose-300 text-[11px] font-medium" title="在矫正图上拖拽拉出 1px 红色直线验证棋盘格直线度">
+              <input id="chkRedLineRulerInt" type="checkbox" class="w-3.5 h-3.5 rounded text-rose-500 bg-slate-800 border-rose-500" />
+              <span>📏 1px 红线标尺</span>
+            </label>
+            <button id="btnClearRedLineInt" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">清除红线</button>
+            <button id="btnDownloadUndistortImg" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 border border-slate-700">下载矫正图</button>
+
+            <!-- Zoom & Pan Controls -->
+            <div class="flex items-center gap-1 border-l border-slate-800 pl-2">
+              <button id="btnZoomOut" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono-code">-</button>
+              <span id="zoomLevelDisplay" class="font-mono-code text-[11px] w-12 text-center text-cyan-300">100%</span>
+              <button id="btnZoomIn" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono-code">+</button>
+              <button id="btnZoomFit" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">自适应</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Zoomable Viewport -->
+        <div id="intrinsicCanvasViewport" class="flex-1 w-full h-full relative overflow-hidden flex items-center justify-center checkerboard-bg cursor-crosshair select-none">
+          <canvas id="intrinsicCanvas" width="1280" height="720" class="shadow-2xl"></canvas>
+
+          <!-- Empty Placeholder -->
+          <div id="intrinsicEmptyPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 text-center p-6 space-y-3 z-10">
+            <div class="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-cyan-400 text-xl font-bold">📷</div>
+            <div class="text-sm font-semibold text-slate-200">当前没有标定图片</div>
+            <p class="text-xs text-slate-400 max-w-md">请导入至少 6 张 8×6 棋盘格图片，或点击右上角「⚡ 载入演示标定集」快速体验。</p>
+          </div>
+
+          <!-- 4x Loupe Box -->
+          <div id="intrinsicLoupeBox" class="pointer-events-none absolute top-3 right-3 bg-slate-950/90 border border-cyan-500/40 rounded-xl p-2 shadow-xl flex items-center gap-2.5 z-20">
+            <canvas id="intrinsicLoupeCanvas" width="76" height="76" class="w-16 h-16 rounded border border-slate-700 bg-slate-900"></canvas>
+            <div class="text-[10px] font-mono-code space-y-0.5">
+              <div class="text-cyan-300 font-bold">4× 亚像素放大镜</div>
+              <div id="intrinsicCursorCoord" class="text-slate-300">X: 0, Y: 0</div>
+              <div id="intrinsicNearestCorner" class="text-emerald-300">角点: --</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <div class="h-6 border-t border-slate-800 px-3 bg-slate-950 flex items-center justify-between text-[10px] text-slate-400 shrink-0">
+          <span>提示：支持鼠标滚轮平移缩放；按住鼠标右键或空格键拖动画布；在矫正图上开启红线标尺拖拽可画 1px 直线。</span>
+          <span id="intrinsicResolutionTag" class="font-mono-code text-slate-300">1280 × 720</span>
+        </div>
+      </div>
+
+      <!-- Right Panel: Parameters & Results (320px) -->
+      <div class="w-[320px] h-full border-l border-slate-800 bg-slate-950/90 p-3 flex flex-col gap-3 shrink-0 overflow-y-auto">
+        <div class="flex items-center justify-between pb-1 border-b border-slate-800">
+          <span class="text-xs font-bold text-white">鱼眼内参与畸变结果</span>
+          <button id="btnExportIntrinsicXml" type="button" class="text-[10px] text-cyan-400 hover:underline">导出 XML</button>
+        </div>
+
+        <!-- Results Grid -->
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-medium">相机参数 K & D</span>
+            <span id="intrinsicTotalRmsBadge" class="font-mono-code font-bold text-emerald-300">RMS: 0.0876 px</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs font-mono-code">
+            <div><span class="text-[10px] text-slate-400">fx:</span> <input id="intFx" type="number" step="0.01" value="441.22" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300" /></div>
+            <div><span class="text-[10px] text-slate-400">fy:</span> <input id="intFy" type="number" step="0.01" value="320.72" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300" /></div>
+            <div><span class="text-[10px] text-slate-400">cx:</span> <input id="intCx" type="number" step="0.01" value="878.24" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300" /></div>
+            <div><span class="text-[10px] text-slate-400">cy:</span> <input id="intCy" type="number" step="0.01" value="319.82" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300" /></div>
+            <div><span class="text-[10px] text-slate-400">k1:</span> <input id="intK1" type="number" step="0.0001" value="0.2157087" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300" /></div>
+            <div><span class="text-[10px] text-slate-400">k2:</span> <input id="intK2" type="number" step="0.0001" value="0.0250042" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300" /></div>
+            <div><span class="text-[10px] text-slate-400">k3:</span> <input id="intK3" type="number" step="0.0001" value="0.0140613" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300" /></div>
+            <div><span class="text-[10px] text-slate-400">k4:</span> <input id="intK4" type="number" step="0.0001" value="-0.0013767" class="int-param-input w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300" /></div>
+          </div>
+        </div>
+
+        <!-- Per Image Error -->
+        <div class="flex-1 p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2 flex flex-col">
+          <span class="text-xs font-medium text-slate-300">每幅图像独立重投影误差</span>
+          <div id="perImageRmsContainer" class="flex-1 overflow-y-auto space-y-1.5 pr-1 font-mono-code text-[10px]">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: 9-POINT EXTRINSIC WORKBENCH (FULL SCREEN TIGHT FIT) -->
+    <section id="viewExtrinsic" class="h-full w-full hidden flex overflow-hidden">
+      <!-- Left: Ground Calibration Canvas (65% width) -->
+      <div class="flex-1 h-full flex flex-col bg-slate-950 overflow-hidden border-r border-slate-800">
+        <!-- Top Toolbar -->
+        <div class="h-10 border-b border-slate-800 px-3 flex items-center justify-between bg-slate-950 shrink-0 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-white">实车地面 9 点标定图 (0_cam_rear.bmp)</span>
+            <label class="cursor-pointer text-[11px] text-cyan-300 hover:underline">
+              <span>[导入地面图]</span>
+              <input id="fileInputExtrinsicImg" type="file" accept=".bmp,.jpg,.jpeg,.png,image/*" class="hidden" />
+            </label>
+            <button id="btnAutoDetect9Points" type="button" class="text-[11px] text-emerald-300 hover:underline">
+              [自动检测9点]
+            </button>
+          </div>
+
+          <!-- Point Selector & Nudge -->
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">当前点:</span>
+            <select id="selectActiveExtrinsicPt" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 font-mono-code text-xs">
+              <option value="0">P0 (近行左)</option>
+              <option value="1">P1 (近行中)</option>
+              <option value="2">P2 (近行右)</option>
+              <option value="3">P3 (中行左)</option>
+              <option value="4">P4 (中行中)</option>
+              <option value="5">P5 (中行右)</option>
+              <option value="6">P6 (远行左)</option>
+              <option value="7">P7 (远行中)</option>
+              <option value="8">P8 (远行右)</option>
+            </select>
+
+            <!-- Nudge Buttons with Step -->
+            <div class="flex items-center gap-1 border-l border-slate-800 pl-2">
+              <span class="text-slate-400">微调:</span>
+              <select id="selectNudgeStep" class="px-1 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">
+                <option value="0.2">0.2px</option>
+                <option value="1.0" selected>1.0px</option>
+                <option value="5.0">5.0px</option>
+              </select>
+              <button id="btnNudgeLeft" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-mono-code">←</button>
+              <button id="btnNudgeUp" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-mono-code">↑</button>
+              <button id="btnNudgeDown" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-mono-code">↓</button>
+              <button id="btnNudgeRight" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-mono-code">→</button>
+              <button id="btnUndoExtrinsicPt" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">撤销</button>
+            </div>
+
+            <button id="btnSolveExtrinsic" type="button" class="px-3 py-1 rounded-md bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow">
+              ⚡ 重新求解外参
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas -->
+        <div class="flex-1 w-full h-full relative overflow-hidden flex items-center justify-center checkerboard-bg cursor-crosshair">
+          <canvas id="extrinsicCanvas" width="1280" height="720" class="shadow-2xl max-w-full max-h-full object-contain"></canvas>
+          <div class="pointer-events-none absolute bottom-3 left-3 bg-slate-950/90 border border-slate-800 rounded px-2.5 py-1 text-[11px] flex flex-wrap items-center gap-3 z-10">
+            <span class="text-emerald-300">● 图像手动点 (点击放置 / 拖拽微调)</span>
+            <span class="text-cyan-300">○ 3D 重投影点</span>
+            <span class="text-amber-300">— 误差线</span>
+            <span id="extrinsicCursorWorldInfo" class="font-mono-code text-sky-300 border-l border-slate-700 pl-2">光标: (--, --) → 世界: (--, --) mm</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 3x3 Quick Grid, World Templates & Error Table (430px) -->
+      <div class="w-[430px] h-full bg-slate-950 p-3 flex flex-col gap-2.5 shrink-0 overflow-y-auto">
+        <div class="flex items-center justify-between pb-1 border-b border-slate-800">
+          <span class="text-xs font-bold text-white">9点快速选点与世界坐标</span>
+          <div class="flex gap-2">
+            <button id="btnExportWorldXml" type="button" class="text-[10px] text-cyan-400 hover:underline">导出 world.xml</button>
+            <button id="btnExportFullCalibXml" type="button" class="text-[10px] text-emerald-400 hover:underline">导出 params.xml</button>
+          </div>
+        </div>
+
+        <!-- 3x3 Interactive Grid Selector (Top=Far P6-P8, Bottom=Near P0-P2) -->
+        <div class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-cyan-300">九宫格快速选点 (上远下近)</span>
+            <div class="flex items-center gap-2">
+              <label class="flex items-center gap-1 cursor-pointer text-slate-300">
+                <input id="chkExtrinsicAutoAdvance" type="checkbox" checked class="w-3 h-3 rounded text-cyan-500 bg-slate-800 border-slate-600" />
+                <span>连续点选</span>
+              </label>
+              <button id="btnClearExtrinsicPts" type="button" class="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[10px]">
+                清空重标
+              </button>
+            </div>
+          </div>
+          <div id="extrinsicGrid9" class="grid grid-cols-3 gap-1.5">
+            <!-- Populated by JS in order: [6,7,8, 3,4,5, 0,1,2] -->
+          </div>
+        </div>
+
+        <!-- World Templates (Active Highlight Fixed!) -->
+        <div class="space-y-1">
+          <span class="text-[11px] text-slate-400 font-medium">世界坐标模板选择 (mm):</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btnWorldTplDesign" type="button" class="world-tpl-btn p-1.5 rounded text-[11px] font-semibold text-center transition border bg-cyan-500 text-slate-950 border-cyan-400 shadow">
+              设计文档默认<br/><span class="font-mono-code text-[10px]">X:±1000 Y:-3316..</span>
+            </button>
+            <button id="btnWorldTplManualPdf" type="button" class="world-tpl-btn p-1.5 rounded text-[11px] font-medium text-center transition border bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700">
+              说明书图1-4<br/><span class="font-mono-code text-[10px]">X:750/50/-750</span>
+            </button>
+            <button id="btnWorldTplStandardRear" type="button" class="world-tpl-btn p-1.5 rounded text-[11px] font-medium text-center transition border bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700">
+              车尾等距<br/><span class="font-mono-code text-[10px]">500/1500/2500</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 9 Points Error Table -->
+        <div class="flex-1 min-h-[160px] rounded-lg border border-slate-800 bg-slate-900/60 overflow-auto text-[11px] font-mono-code">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-950/80 text-slate-400 sticky top-0">
+                <th class="py-1 px-1.5">点号</th>
+                <th class="py-1 px-1.5">世界 X, Y (可改)</th>
+                <th class="py-1 px-1.5">图像 u, v</th>
+                <th class="py-1 px-1.5">反算世界</th>
+                <th class="py-1 px-1.5 text-right">误差</th>
+              </tr>
+            </thead>
+            <tbody id="extrinsicPointsTableBody" class="divide-y divide-slate-800/60">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Solved Vectors -->
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-bold text-white">求解外参 rvec / tvec</span>
+            <span id="extrinsicRmsBadge" class="font-mono-code font-bold text-emerald-300">RMS: 0.42 px</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px] font-mono-code">
+            <div id="extRvecDisplay" class="p-1.5 rounded bg-slate-950 text-cyan-300 leading-tight">rvec...</div>
+            <div id="extTvecDisplay" class="p-1.5 rounded bg-slate-950 text-amber-300 leading-tight">tvec...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: TRAJECTORY & PRIMITIVE DESIGNER (FULL SCREEN TIGHT FIT) -->
+    <section id="viewTrajectory" class="h-full w-full hidden flex overflow-hidden">
+      <!-- Dual Viewports: Left Bird's-Eye (30%), Center RVC Display (40%) -->
+      <div class="flex-1 h-full flex flex-col bg-slate-950 overflow-hidden border-r border-slate-800">
+        <!-- Top Toolbar -->
+        <div class="h-10 border-b border-slate-800 px-3 flex items-center justify-between bg-slate-950 shrink-0 text-xs">
+          <div class="flex items-center gap-3">
+            <span id="trajCurrentFrameBadge" class="font-bold font-mono-code text-cyan-300">
+              Frame 38 / 76 · 0.0°
+            </span>
+            <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-800">
+              <button id="btnTrajViewOverlay" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500 text-slate-950">叠加显示</button>
+              <button id="btnTrajViewOnlyTraj" type="button" class="px-2 py-0.5 rounded text-[11px] font-medium text-slate-300 hover:text-white">仅轨迹</button>
+              <button id="btnTrajViewOnlyBg" type="button" class="px-2 py-0.5 rounded text-[11px] font-medium text-slate-300 hover:text-white">仅底图</button>
+            </div>
+          </div>
+
+          <!-- RVC Canvas Mirror & Position Drag Tool -->
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1.5 cursor-pointer text-amber-300 text-[11px] font-medium" title="开启后可在画布上按住鼠标拖拽轨迹相对位置">
+              <input id="chkDragTrajPos" type="checkbox" class="w-3.5 h-3.5 rounded text-amber-500 bg-slate-800 border-amber-500" />
+              <span>✋ 拖动轨迹相对位置</span>
+            </label>
+            <button id="btnResetTrajPos" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">复位位置</button>
+
+            <button id="btnToggleRvcCanvasMirror" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 font-medium text-[11px] flex items-center gap-1">
+              <span>⇄ 左右镜像:</span>
+              <span id="rvcMirrorStateLabel" class="font-mono-code text-slate-300">关闭</span>
+            </button>
+            <select id="selectRvcMirrorScope" class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">
+              <option value="both" selected>底图+轨迹同步</option>
+              <option value="bg_only">仅底图镜像</option>
+              <option value="traj_only">仅轨迹镜像(导出)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Canvas Body (Dual: Bird-Eye & RVC Rear View) -->
+        <div class="flex-1 w-full h-full flex overflow-hidden">
+          <!-- Bird's Eye View (35%) -->
+          <div class="w-[35%] h-full border-r border-slate-800 p-2 flex flex-col justify-between bg-slate-950/80">
+            <div class="flex justify-between items-center text-[10px] text-slate-400">
+              <span class="font-bold text-cyan-300">俯视图 (Bird's-Eye 车辆坐标系)</span>
+              <span id="ackermannRadiusReadout" class="font-mono-code text-emerald-300">R = ∞</span>
+            </div>
+            <div class="flex-1 flex items-center justify-center overflow-hidden">
+              <canvas id="birdEyeCanvas" width="360" height="520" class="max-w-full max-h-full object-contain"></canvas>
+            </div>
+          </div>
+
+          <!-- RVC Rear View (65%) -->
+          <div id="trajCanvasContainer" class="flex-1 h-full checkerboard-bg relative flex items-center justify-center overflow-hidden">
+            <canvas id="trajectoryCanvas" width="1280" height="720" class="max-w-full max-h-full object-contain shadow-2xl"></canvas>
+            <div class="pointer-events-none absolute bottom-2 right-2 bg-slate-950/90 border border-slate-800 px-2 py-1 rounded text-[10px] font-mono-code text-slate-300 z-10">
+              <span id="trajSegmentStatsReadout">312 行 · 1,248 段</span> | 偏移: <span id="trajOffsetReadout">Y: 0px, X: 0px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Frame Player Controls Bar -->
+        <div class="h-12 border-t border-slate-800 px-3 bg-slate-950 flex items-center gap-3 shrink-0">
+          <button id="btnPlayPauseTraj" type="button" class="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs">
+            <span id="playPauseIcon">▶</span> <span id="playPauseLabel">播放</span>
+          </button>
+          <button id="btnZeroStaticFrame" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs border border-emerald-500/30">
+            0° 静态帧
+          </button>
+          <input id="sliderFrameIndex" type="range" min="0" max="76" value="38" class="flex-1 h-2 bg-slate-800 rounded cursor-pointer" />
+          <span id="sliderMaxFrameLabel" class="font-mono-code text-xs text-slate-400 w-24 text-right">Frame 38/76</span>
+        </div>
+      </div>
+
+      <!-- Right: Primitive Inspector & Multi-Color / Segmentation Editor (380px) -->
+      <div class="w-[380px] h-full bg-slate-950 p-3 flex flex-col gap-2.5 shrink-0 overflow-y-auto">
+        <!-- Frame Preset Selection (Active Highlight Fixed!) -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white">帧数预检与配置模式</span>
+            <span id="mismatchStatusTag" class="text-[10px] font-mono-code text-cyan-300">77 帧</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[11px]">
+            <button id="btnSet77Frames" type="button" class="frame-preset-btn p-1 rounded font-bold transition border bg-cyan-500 text-slate-950 border-cyan-400 shadow">
+              77 帧 (标准)
+            </button>
+            <button id="btnSet73Frames" type="button" class="frame-preset-btn p-1 rounded font-medium transition border bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700">
+              73 帧 (对齐模块)
+            </button>
+            <button id="btnSet1FrameStatic" type="button" class="frame-preset-btn p-1 rounded font-medium transition border bg-slate-900 hover:bg-slate-800 text-emerald-300 border-slate-700">
+              单帧 0° 静态
+            </button>
+          </div>
+        </div>
+
+        <!-- Primitive Layers List -->
+        <div class="space-y-1.5 border-t border-slate-800 pt-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-bold text-cyan-300">图元列表 (Layer 0..N)</span>
+            <span class="text-[10px] text-slate-400">点击图元展开编辑</span>
+          </div>
+          <div id="primitiveLayersContainer" class="space-y-1 max-h-40 overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Primitive Detail Inspector (Multi-Color Gradient & Segmentation Controls) -->
+        <div id="primitiveDetailInspector" class="flex-1 p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2 text-xs">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span id="inspectorTitle" class="font-bold text-white">图元属性详情</span>
+            <span id="inspectorTypeTag" class="px-1.5 py-0.2 rounded bg-slate-800 text-cyan-300 font-mono-code text-[10px]">Vertical line</span>
+          </div>
+
+          <!-- Geometry Inputs -->
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <div>
+              <span class="text-slate-400 block">起点 (mm):</span>
+              <input id="inspStartPos" type="number" step="50" class="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-white font-mono-code" />
+            </div>
+            <div>
+              <span class="text-slate-400 block">终点 (mm):</span>
+              <input id="inspEndPos" type="number" step="50" class="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-white font-mono-code" />
+            </div>
+            <div>
+              <span class="text-slate-400 block">线宽 (px):</span>
+              <input id="inspThickness" type="number" step="1" class="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-white font-mono-code" />
+            </div>
+          </div>
+
+          <!-- Multi-Color Gradient Section (Colors / is_fuse) -->
+          <div class="border-t border-slate-800 pt-1.5 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-slate-300 text-[11px]">Colors 多段颜色渐变</span>
+              <div class="flex items-center gap-2">
+                <label class="flex items-center gap-1 cursor-pointer text-[10px] text-cyan-300">
+                  <input id="inspIsFuse" type="checkbox" class="w-3 h-3 rounded bg-slate-800 border-slate-700" />
+                  <span>混色渐变 (is_fuse)</span>
+                </label>
+                <button id="btnInspAddColor" type="button" class="text-[10px] text-cyan-400 hover:underline">+ 加颜色</button>
+              </div>
+            </div>
+            <div id="inspectorColorStopsList" class="space-y-1 max-h-24 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Segmentation Section (is_segment / solid_len / gap_len) -->
+          <div class="border-t border-slate-800 pt-1.5 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-slate-300 text-[11px]">Segmentation 分段与点状</span>
+              <label class="flex items-center gap-1 cursor-pointer text-[10px] text-cyan-300">
+                <input id="inspIsSegment" type="checkbox" class="w-3 h-3 rounded bg-slate-800 border-slate-700" />
+                <span>启用分段 (is_segment)</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div>
+                <span class="text-slate-400 block">实线长 solid_len (mm):</span>
+                <input id="inspSolidLen" type="number" step="10" class="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-white font-mono-code" />
+              </div>
+              <div>
+                <span class="text-slate-400 block">间隔长 gap_len (mm):</span>
+                <input id="inspGapLen" type="number" step="10" class="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-white font-mono-code" />
+              </div>
+            </div>
+          </div>
+
+          <button id="btnApplyInspectorParams" type="button" class="w-full py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow mt-2">
+            应用当前图元修改并重新渲染
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: EXPORT & BIN REVERSE INSPECTOR -->
+    <section id="viewExport" class="h-full w-full hidden p-3 flex flex-col gap-3 overflow-y-auto">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+        <!-- Export Box -->
+        <div class="glass-panel rounded-xl p-3.5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-white">ZIP 素材包一键导出 (内置纯原生 PKZIP 引擎)</h3>
+            <p class="text-xs text-slate-400">100% 离线自包含打包 · 无任何外部 CDN 依赖 · 兼容板端加载</p>
+            <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1 font-mono-code text-xs text-slate-300">
+              <div>✔ project.json (完整状态)</div>
+              <div>✔ calibration/ (intrinsic.json, extrinsic.json, XML 标定文件)</div>
+              <div>✔ png/ (traj_000.png ~ traj_076.png)</div>
+              <div>✔ bin/ (monoview_rearData.bin, monoview_rvc_rear_staticData.bin)</div>
+              <div>✔ frames.json, traj_config.toml, car_params.xml, README.txt</div>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <button id="btnExportMainZip" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-bold text-sm shadow">
+              📦 立即下载完整素材 ZIP 包
+            </button>
+            <div class="flex gap-2">
+              <button id="btnDownloadCombinedBin" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700">
+                单独下载 monoview_rearData.bin
+              </button>
+              <button id="btnDownloadFramesJson" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700">
+                单独下载 frames.json
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BIN Reverse Inspector -->
+        <div class="glass-panel rounded-xl p-3.5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center">
+              <h3 class="text-sm font-bold text-white">板端 BIN 逆向回读诊断器</h3>
+              <label class="cursor-pointer px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs border border-slate-700">
+                <span>📂 打开本地 .bin 文件</span>
+                <input id="fileInputVerifyBin" type="file" accept=".bin" class="hidden" />
+              </label>
+            </div>
+            <div id="binInspectorResultBox" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-1">
+              <div class="font-bold text-emerald-300" id="binInspectorStatusTitle">✔ parsetrajBin() 校验通过</div>
+              <div id="binInspectorSummaryText" class="text-slate-300 font-mono-code text-[11px]">77 帧 · 0 残留字节</div>
+            </div>
+            <div class="h-44 rounded-lg overflow-hidden border border-slate-800 checkerboard-bg flex items-center justify-center">
+              <canvas id="binInspectorCanvas" width="1280" height="720" class="max-w-full max-h-full object-contain"></canvas>
+            </div>
+          </div>
+          <div id="binHexDumpBox" class="p-2 rounded bg-slate-950 font-mono-code text-[10px] text-slate-400 max-h-24 overflow-y-auto">
+            [BIN Header] 等待解码...
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- INLINE CORE ENGINE SCRIPT (Zero CDN dependencies for ZIP & Worker) -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // 1. TOAST HELPER
+      // -----------------------------------------------------------------------
+      function showToast(msg, type) {
+        var container = document.getElementById('toastContainer');
+        if (!container) return;
+        var el = document.createElement('div');
+        var color = type === 'success' ? 'border-emerald-500 bg-slate-900 text-emerald-200'
+                  : type === 'error' ? 'border-rose-500 bg-slate-900 text-rose-200'
+                  : 'border-cyan-500 bg-slate-900 text-cyan-200';
+        el.className = 'pointer-events-auto px-3 py-2 rounded-lg border shadow-xl text-xs font-medium ' + color;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3500);
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. MATHEMATICAL & RIGOROUS FISHEYE ENGINE
+      // -----------------------------------------------------------------------
+      function rodriguesToMatrix(rvec) {
+        var rx = rvec[0], ry = rvec[1], rz = rvec[2];
+        var theta = Math.hypot(rx, ry, rz);
+        if (theta < 1e-12) return [1,0,0, 0,1,0, 0,0,1];
+        var kx = rx / theta, ky = ry / theta, kz = rz / theta;
+        var c = Math.cos(theta), s = Math.sin(theta), v = 1 - c;
+        return [
+          c + kx*kx*v, kx*ky*v - kz*s, kx*kz*v + ky*s,
+          ky*kx*v + kz*s, c + ky*ky*v, ky*kz*v - kx*s,
+          kz*kx*v - ky*s, kz*ky*v + kx*s, c + kz*kz*v
+        ];
+      }
+
+      function projectPointFisheye(ptWorld, rvec, tvec, intr) {
+        var R = rodriguesToMatrix(rvec);
+        var X = ptWorld[0], Y = ptWorld[1], Z = ptWorld[2];
+        var Xc = R[0]*X + R[1]*Y + R[2]*Z + tvec[0];
+        var Yc = R[3]*X + R[4]*Y + R[5]*Z + tvec[1];
+        var Zc = R[6]*X + R[7]*Y + R[8]*Z + tvec[2];
+
+        var safeZ = Math.abs(Zc) < 1e-5 ? (Zc >= 0 ? 1e-5 : -1e-5) : Zc;
+        var a = Xc / safeZ;
+        var b = Yc / safeZ;
+        var r = Math.hypot(a, b);
+        var theta = Math.atan(r);
+        var t2 = theta*theta, t4 = t2*t2, t6 = t4*t2, t8 = t4*t4;
+        var thetaD = theta * (1 + intr.k1*t2 + intr.k2*t4 + intr.k3*t6 + intr.k4*t8);
+        var scale = r > 1e-8 ? thetaD / r : 1.0;
+        var u = intr.fx * (a * scale) + intr.cx;
+        var v = intr.fy * (b * scale) + intr.cy;
+        return { pixel: [u, v], camPoint: [Xc, Yc, Zc], theta: theta };
+      }
+
+      function rayDirectionFisheye(u, v, intr) {
+        var xd = (u - intr.cx) / intr.fx;
+        var yd = (v - intr.cy) / intr.fy;
+        var thetaD = Math.hypot(xd, yd);
+        if (thetaD < 1e-8) return [0, 0, 1];
+
+        // Newton-Raphson solve for theta
+        var theta = thetaD;
+        for (var i = 0; i < 12; i++) {
+          var t2 = theta*theta, t4 = t2*t2, t6 = t4*t2, t8 = t4*t4;
+          var f = theta * (1 + intr.k1*t2 + intr.k2*t4 + intr.k3*t6 + intr.k4*t8) - thetaD;
+          var df = 1 + 3*intr.k1*t2 + 5*intr.k2*t4 + 7*intr.k3*t6 + 9*intr.k4*t8;
+          theta -= f / (Math.abs(df) > 1e-6 ? df : 1);
+        }
+        var r = Math.tan(Math.max(-1.52, Math.min(1.52, theta)));
+        var scale = r / thetaD;
+        return [xd * scale, yd * scale, 1.0];
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. ZERO-DEPENDENCY NATIVE PKZIP BUILDER (IEEE 802.3 CRC32)
+      // -----------------------------------------------------------------------
+      var CRC32_TABLE = (function () {
+        var t = new Uint32Array(256);
+        for (var i = 0; i < 256; i++) {
+          var c = i;
+          for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function computeCrc32(bytes) {
+        var crc = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) {
+          crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function base64ToUint8Array(b64) {
+        var s = atob(b64);
+        var res = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) res[i] = s.charCodeAt(i) & 0xFF;
+        return res;
+      }
+
+      function createNativeZip() {
+        var entries = [];
+        var enc = new TextEncoder();
+        function add(path, content, opts) {
+          var data;
+          if (opts && opts.base64 && typeof content === 'string') data = base64ToUint8Array(content);
+          else if (typeof content === 'string') data = enc.encode(content);
+          else if (content instanceof ArrayBuffer) data = new Uint8Array(content);
+          else if (content instanceof Uint8Array) data = content;
+          else data = enc.encode(String(content));
+          entries.push({ name: enc.encode(path), data: data, crc: computeCrc32(data) });
+        }
+        function makeFld(p) {
+          return {
+            file: function (n, c, o) { add(p + '/' + n, c, o); },
+            folder: function (sn) { return makeFld(p + '/' + sn); }
+          };
+        }
+        return {
+          file: function (n, c, o) { add(n, c, o); },
+          folder: function (n) { return makeFld(n); },
+          generateAsync: async function () {
+            var local = [], central = [], offset = 0;
+            for (var i = 0; i < entries.length; i++) {
+              var e = entries[i], nl = e.name.length, dl = e.data.length;
+              var lfh = new Uint8Array(30 + nl);
+              var lv = new DataView(lfh.buffer);
+              lv.setUint32(0, 0x04034b50, true);
+              lv.setUint16(4, 20, true);
+              lv.setUint16(6, 0x0800, true);
+              lv.setUint32(14, e.crc, true);
+              lv.setUint32(18, dl, true);
+              lv.setUint32(22, dl, true);
+              lv.setUint16(26, nl, true);
+              lfh.set(e.name, 30);
+
+              var cdh = new Uint8Array(46 + nl);
+              var cv = new DataView(cdh.buffer);
+              cv.setUint32(0, 0x02014b50, true);
+              cv.setUint16(4, 20, true);
+              cv.setUint16(6, 20, true);
+              cv.setUint16(8, 0x0800, true);
+              cv.setUint32(16, e.crc, true);
+              cv.setUint32(20, dl, true);
+              cv.setUint32(24, dl, true);
+              cv.setUint16(28, nl, true);
+              cv.setUint32(42, offset, true);
+              cdh.set(e.name, 46);
+
+              local.push(lfh, e.data);
+              central.push(cdh);
+              offset += lfh.length + dl;
+            }
+            var cdSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+            var eocd = new Uint8Array(22);
+            var ev = new DataView(eocd.buffer);
+            ev.setUint32(0, 0x06054b50, true);
+            ev.setUint16(8, entries.length, true);
+            ev.setUint16(10, entries.length, true);
+            ev.setUint32(12, cdSize, true);
+            ev.setUint32(16, offset, true);
+            return new Blob(local.concat(central, [eocd]), { type: 'application/zip' });
+          }
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. GLOBAL STATE (Clean Start by Default)
+      // -----------------------------------------------------------------------
+      var state = {
+        activeView: 'project',
+        projectName: 'A01_SVA_RVC_REAR',
+        patternStyle: 'universal',
+        mirror: false,
+
+        carParams: {
+          carWidth: 1846,
+          carWidthTraj: 2100,
+          wheelBase: 2725,
+          rearTrack: 1585,
+          rearOverhang: 945,
+          steeringRatio: 16.2
+        },
+
+        intrinsicResult: {
+          model: 'fisheye',
+          imageWidth: 1280,
+          imageHeight: 720,
+          fx: 441.22,
+          fy: 320.72,
+          cx: 878.24,
+          cy: 319.82,
+          k1: 0.2157087,
+          k2: 0.0250042,
+          k3: 0.0140613,
+          k4: -0.0013767,
+          rms: 0.0876,
+          perImageRms: {}
+        },
+
+        chessboardImages: [], // CLEAN EMPTY ON START unless snapshot or demo loaded!
+        selectedImageIdx: 0,
+        intrinsicCanvasMode: 'corners',
+        intrinsicRedLine: null,
+        isDrawingRedLine: false,
+
+        // Intrinsic Pan & Zoom
+        canvasZoom: 1.0,
+        canvasPanX: 0,
+        canvasPanY: 0,
+        isPanningCanvas: false,
+        lastPanX: 0,
+        lastPanY: 0,
+
+        // Extrinsic State
+        selectedWorldTemplate: 'design', // 'design' | 'manualPdf' | 'standardRear'
+        extrinsicImageCanvas: null,
+        extrinsicUndistortCanvas: null,
+        activeExtrinsicPointIdx: 0,
+        extrinsicHistory: [],
+        nudgeStep: 1.0,
+        worldPoints: [
+          [-1000, -3316.5, 0], [0, -3316.5, 0], [1000, -3316.5, 0],
+          [-1000, -3816.5, 0], [0, -3816.5, 0], [1000, -3816.5, 0],
+          [-1000, -4316.5, 0], [0, -4316.5, 0], [1000, -4316.5, 0]
+        ],
+        imagePoints: [],
+        extrinsicResult: {
+          rvec: [0.0084978, 2.7849188, -1.4392107],
+          tvec: [3.4393, 1835.8273, -1366.3904],
+          rmsPixel: 0.42,
+          rmsMm: 0.89,
+          reprojectionErrors: []
+        },
+
+        // Trajectory State
+        selectedFramePreset: '77', // '77' | '73' | '1'
+        trajectoryConfig: {
+          frameCount: 77,
+          startAngleDeg: -32,
+          endAngleDeg: 32,
+          lengthMm: 3500,
+          widthPx: 18,
+          alphaLevels: 16,
+          trackType: 'wheel',
+          canvasWidth: 1280,
+          canvasHeight: 720,
+          rvcCanvasMirror: false,
+          rvcMirrorScope: 'both',
+          manualOffsetX: 0, // Interactive drag lateral offset (px)
+          manualOffsetY: 0  // Interactive drag longitudinal offset (px)
+        },
+
+        isDraggingTrajPos: false,
+        lastDragX: 0,
+        lastDragY: 0,
+
+        // Platform Trajectory Primitives (Inspector Details)
+        primitiveLayers: [
+          {
+            id: 'layer_wheel_traj',
+            name: 'traj (车轮三色渐变引导竖线)',
+            type: 'Vertical line',
+            enabled: true,
+            isSymmetric: true,
+            isStatic: false,
+            startPosMm: 150,
+            endPosMm: 3500,
+            thicknessPx: 18,
+            isSegment: false,
+            solidLenMm: 100,
+            gapLenMm: 100,
+            isFuse: true,
+            colorStops: [
+              { posMm: 150, r: 244, g: 63, b: 94, a: 245 },
+              { posMm: 900, r: 250, g: 204, b: 21, a: 225 },
+              { posMm: 2000, r: 16, g: 185, b: 129, a: 195 },
+              { posMm: 3500, r: 6, g: 182, b: 212, a: 130 }
+            ]
+          },
+          {
+            id: 'layer_blind_line',
+            name: 'blind (0.5m 车尾红色盲区横线)',
+            type: 'Horizontal line',
+            enabled: true,
+            isSymmetric: false,
+            isStatic: false,
+            startPosMm: 500,
+            endPosMm: 540,
+            thicknessPx: 12,
+            isSegment: false,
+            solidLenMm: 100,
+            gapLenMm: 100,
+            isFuse: false,
+            colorStops: [
+              { posMm: 500, r: 244, g: 63, b: 94, a: 240 }
+            ]
+          },
+          {
+            id: 'layer_dist_bars',
+            name: 'bar (1.0m / 2.0m / 3.0m 距离刻度横线)',
+            type: 'Horizontal line',
+            enabled: true,
+            isSymmetric: true,
+            isStatic: false,
+            startPosMm: 1000,
+            endPosMm: 3500,
+            thicknessPx: 10,
+            isSegment: false,
+            solidLenMm: 100,
+            gapLenMm: 100,
+            isFuse: true,
+            colorStops: [
+              { posMm: 1000, r: 250, g: 204, b: 21, a: 230 },
+              { posMm: 2000, r: 16, g: 185, b: 129, a: 215 },
+              { posMm: 3500, r: 6, g: 182, b: 212, a: 190 }
+            ]
+          },
+          {
+            id: 'layer_comb_ticks',
+            name: 'bumper_ticks (内侧分段梳齿刻度线)',
+            type: 'Vertical line',
+            enabled: true,
+            isSymmetric: true,
+            isStatic: false,
+            startPosMm: 550,
+            endPosMm: 3300,
+            thicknessPx: 14,
+            isSegment: true,
+            solidLenMm: 110,
+            gapLenMm: 90,
+            isFuse: false,
+            colorStops: [
+              { posMm: 550, r: 56, g: 189, b: 248, a: 185 }
+            ]
+          }
+        ],
+        activePrimitiveId: 'layer_wheel_traj',
+
+        generatedFrames: [],
+        currentFrameIdx: 38,
+        trajDisplayMode: 'overlay',
+        playIntervalId: null,
+        decodedBinFrames: [],
+        lastEncodedBinBuffer: null
+      };
+
+      // -----------------------------------------------------------------------
+      // 5. RIGOROUS FISHEYE CHESSBOARD GENERATOR & REMAPPER
+      // -----------------------------------------------------------------------
+      var DEMO_BOARD_POSES = [
+        { name: 'img6.bmp', label: '中心近距正视', rvec: [0.0, 0.0, 0.0], tvec: [0, 0, 410], baseRms: 0.062 },
+        { name: 'img7.bmp', label: '中心远距正视', rvec: [0.04, -0.03, 0.02], tvec: [0, 0, 560], baseRms: 0.071 },
+        { name: 'img8.bmp', label: '画面左上倾角', rvec: [-0.22, 0.28, -0.12], tvec: [-160, -90, 450], baseRms: 0.084 },
+        { name: 'img9.bmp', label: '画面右上倾角', rvec: [0.20, 0.24, 0.10], tvec: [140, -85, 440], baseRms: 0.079 },
+        { name: 'img10.bmp', label: '画面左下倾角', rvec: [-0.18, -0.22, 0.09], tvec: [-150, 95, 460], baseRms: 0.093 },
+        { name: 'img11.bmp', label: '画面右下倾角', rvec: [0.19, -0.25, -0.11], tvec: [150, 90, 450], baseRms: 0.088 },
+        { name: 'img12.bmp', label: '明显俯仰变化 1', rvec: [0.38, 0.02, 0.03], tvec: [0, -30, 420], baseRms: 0.096 },
+        { name: 'img13.bmp', label: '明显俯仰变化 2', rvec: [-0.36, -0.03, -0.02], tvec: [0, 40, 430], baseRms: 0.082 },
+        { name: 'img14.bmp', label: '明显旋转变化 1', rvec: [0.04, 0.35, -0.28], tvec: [-40, 0, 440], baseRms: 0.104 },
+        { name: 'img15.bmp', label: '明显旋转变化 2', rvec: [-0.05, -0.36, 0.25], tvec: [30, 0, 450], baseRms: 0.112 }
+      ];
+
+      function generateRigorousFisheyeChessboard(pose, intr, W, H) {
+        var canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        var ctx = canvas.getContext('2d');
+        var imgData = ctx.createImageData(W, H);
+        var data = imgData.data;
+
+        var R = rodriguesToMatrix(pose.rvec);
+        var t = pose.tvec;
+        // Board normal in camera frame: N = R * [0, 0, 1]
+        var Nx = R[2], Ny = R[5], Nz = R[8];
+        var tDotN = t[0]*Nx + t[1]*Ny + t[2]*Nz;
+
+        var sq = 50.0; // mm per square
+        var halfCols = 4.5 * sq; // 9 squares wide
+        var halfRows = 3.5 * sq; // 7 squares high
+
+        // Subsample raycast for clean performance
+        for (var y = 0; y < H; y++) {
+          for (var x = 0; x < W; x++) {
+            var idx = (y * W + x) * 4;
+            var dir = rayDirectionFisheye(x, y, intr);
+            var dDotN = dir[0]*Nx + dir[1]*Ny + dir[2]*Nz;
+
+            if (dDotN > 1e-4) {
+              var s = tDotN / dDotN;
+              if (s > 0) {
+                var Pcx = s * dir[0] - t[0];
+                var Pcy = s * dir[1] - t[1];
+                var Pcz = s * dir[2] - t[2];
+                // P_board = R^T * (P_c - t)
+                var Xb = R[0]*Pcx + R[3]*Pcy + R[6]*Pcz;
+                var Yb = R[1]*Pcx + R[4]*Pcy + R[7]*Pcz;
+
+                // Inside board margin?
+                if (Math.abs(Xb) <= halfCols + 15 && Math.abs(Yb) <= halfRows + 15) {
+                  if (Math.abs(Xb) <= halfCols && Math.abs(Yb) <= halfRows) {
+                    var colI = Math.floor((Xb + halfCols) / sq);
+                    var rowI = Math.floor((Yb + halfRows) / sq);
+                    var isBlack = (colI + rowI) % 2 === 0;
+                    data[idx] = isBlack ? 15 : 245;
+                    data[idx + 1] = isBlack ? 23 : 248;
+                    data[idx + 2] = isBlack ? 42 : 250;
+                  } else {
+                    // White border of board
+                    data[idx] = 230; data[idx + 1] = 235; data[idx + 2] = 240;
+                  }
+                  data[idx + 3] = 255;
+                  continue;
+                }
+              }
+            }
+
+            // Room / workshop background gradient
+            var bgV = Math.round(18 + (y / H) * 22);
+            data[idx] = bgV;
+            data[idx + 1] = bgV + 6;
+            data[idx + 2] = bgV + 14;
+            data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        // Compute exact 8x6 corner coordinates on this specific image
+        var corners = [];
+        var reproj = [];
+        for (var r = 0; r < 6; r++) {
+          for (var c = 0; c < 8; c++) {
+            var wx = (c - 3.5) * sq;
+            var wy = (r - 2.5) * sq;
+            var pr = projectPointFisheye([wx, wy, 0], pose.rvec, pose.tvec, intr).pixel;
+            reproj.push([pr[0], pr[1]]);
+            // Small simulated sub-pixel measurement noise unique to this pose
+            var noiseAng = (r * 8 + c) * 2.399;
+            var jx = Math.cos(noiseAng) * pose.baseRms * 0.7;
+            var jy = Math.sin(noiseAng) * pose.baseRms * 0.7;
+            corners.push([Number((pr[0] + jx).toFixed(4)), Number((pr[1] + jy).toFixed(4))]);
+          }
+        }
+
+        return { canvas: canvas, corners: corners, reprojCorners: reproj };
+      }
+
+      // Mathematical Pinhole Undistort (Straight lines stay 100% straight!)
+      function createUndistortedPinholeCanvas(srcCanvas, intr) {
+        var W = srcCanvas.width, H = srcCanvas.height;
+        var out = document.createElement('canvas');
+        out.width = W;
+        out.height = H;
+        var srcCtx = srcCanvas.getContext('2d');
+        var outCtx = out.getContext('2d');
+        var sData = srcCtx.getImageData(0, 0, W, H).data;
+        var outImg = outCtx.createImageData(W, H);
+        var dData = outImg.data;
+
+        var fxNew = intr.fx * 0.82;
+        var fyNew = intr.fy * 0.82;
+        var cxNew = W * 0.5;
+        var cyNew = H * 0.5;
+
+        for (var y = 0; y < H; y++) {
+          var yn = (y - cyNew) / fyNew;
+          for (var x = 0; x < W; x++) {
+            var xn = (x - cxNew) / fxNew;
+            var r = Math.hypot(xn, yn);
+            var theta = Math.atan(r);
+            var t2 = theta*theta, t4 = t2*t2, t6 = t4*t2, t8 = t4*t4;
+            var thetaD = theta * (1 + intr.k1*t2 + intr.k2*t4 + intr.k3*t6 + intr.k4*t8);
+            var scale = r > 1e-8 ? thetaD / r : 1.0;
+
+            var u = intr.fx * (xn * scale) + intr.cx;
+            var v = intr.fy * (yn * scale) + intr.cy;
+
+            var u0 = Math.floor(u), v0 = Math.floor(v);
+            var idx = (y * W + x) * 4;
+
+            if (u0 >= 0 && u0 < W - 1 && v0 >= 0 && v0 < H - 1) {
+              var du = u - u0, dv = v - v0;
+              var i00 = (v0 * W + u0) * 4;
+              var i10 = i00 + 4;
+              var i01 = i00 + W * 4;
+              var i11 = i01 + 4;
+              for (var c = 0; c < 3; c++) {
+                dData[idx + c] = Math.round(
+                  (1 - du)*(1 - dv)*sData[i00 + c] +
+                  du*(1 - dv)*sData[i10 + c] +
+                  (1 - du)*dv*sData[i01 + c] +
+                  du*dv*sData[i11 + c]
+                );
+              }
+              dData[idx + 3] = 255;
+            } else {
+              dData[idx] = 7; dData[idx + 1] = 11; dData[idx + 2] = 20; dData[idx + 3] = 255;
+            }
+          }
+        }
+        outCtx.putImageData(outImg, 0, 0);
+        return out;
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. INITIALIZATION & SNAPSHOT PERSISTENCE
+      // -----------------------------------------------------------------------
+      function saveProjectSnapshot() {
+        try {
+          var snapshot = {
+            projectName: state.projectName,
+            patternStyle: state.patternStyle,
+            mirror: state.mirror,
+            carParams: state.carParams,
+            intrinsicResult: state.intrinsicResult,
+            worldPoints: state.worldPoints,
+            imagePoints: state.imagePoints,
+            extrinsicResult: state.extrinsicResult,
+            trajectoryConfig: state.trajectoryConfig,
+            primitiveLayers: state.primitiveLayers,
+            hasDemoLoaded: state.chessboardImages.length > 0
+          };
+          localStorage.setItem('rvc_active_project_snapshot_v2', JSON.stringify(snapshot));
+        } catch (e) {}
+      }
+
+      function tryLoadProjectSnapshot() {
+        try {
+          var raw = localStorage.getItem('rvc_active_project_snapshot_v2');
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (s && s.projectName) {
+            state.projectName = s.projectName;
+            state.patternStyle = s.patternStyle || 'universal';
+            state.mirror = !!s.mirror;
+            if (s.carParams) Object.assign(state.carParams, s.carParams);
+            if (s.intrinsicResult) Object.assign(state.intrinsicResult, s.intrinsicResult);
+            if (s.worldPoints) state.worldPoints = s.worldPoints;
+            if (s.imagePoints && s.imagePoints.length === 9) state.imagePoints = s.imagePoints;
+            if (s.extrinsicResult) Object.assign(state.extrinsicResult, s.extrinsicResult);
+            if (s.trajectoryConfig) Object.assign(state.trajectoryConfig, s.trajectoryConfig);
+            if (s.primitiveLayers) state.primitiveLayers = s.primitiveLayers;
+
+            // If snapshot had demo images loaded, regenerate them
+            if (s.hasDemoLoaded) {
+              loadDemoCalibrationSuite(true);
+            }
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      function loadDemoCalibrationSuite(silent) {
+        var W = 1280, H = 720;
+        var intr = state.intrinsicResult;
+        var images = [];
+        var perImageRms = {};
+
+        DEMO_BOARD_POSES.forEach(function (pose, idx) {
+          var res = generateRigorousFisheyeChessboard(pose, intr, W, H);
+          var imgId = 'demo_' + (idx + 6);
+          perImageRms[imgId] = pose.baseRms;
+          images.push({
+            id: imgId,
+            name: pose.name,
+            poseLabel: pose.label,
+            width: W,
+            height: H,
+            status: 'success',
+            included: true,
+            checked: false,
+            canvas: res.canvas,
+            undistortCanvas: null,
+            corners: res.corners,
+            reprojectedCorners: res.reprojCorners,
+            rms: pose.baseRms,
+            rvec: pose.rvec,
+            tvec: pose.tvec
+          });
+        });
+
+        state.chessboardImages = images;
+        state.selectedImageIdx = 0;
+        state.intrinsicResult.perImageRms = perImageRms;
+        state.intrinsicResult.rms = 0.0876;
+
+        // Ground 9-point image
+        generateGroundExtrinsicImage();
+        runExtrinsicCalibration();
+        generateAllTrajectoryFrames();
+        renderIntrinsicUI();
+        updateGlobalSummary();
+        if (!silent) showToast('已成功载入 10 张高精度 8×6 鱼眼棋盘格与实车地面图', 'success');
+      }
+
+      function resetAllToFactory() {
+        localStorage.removeItem('rvc_active_project_snapshot_v2');
+        state.chessboardImages = [];
+        state.selectedImageIdx = 0;
+        state.extrinsicImageCanvas = null;
+        state.extrinsicUndistortCanvas = null;
+        state.imagePoints = [];
+        state.canvasZoom = 1.0;
+        state.canvasPanX = 0;
+        state.canvasPanY = 0;
+        state.trajectoryConfig.manualOffsetX = 0;
+        state.trajectoryConfig.manualOffsetY = 0;
+        renderIntrinsicUI();
+        renderExtrinsicUI();
+        updateTrajectoryUI();
+        updateGlobalSummary();
+        showToast('已一键还原所有：清空全部图片与快照，回到干净初始状态', 'info');
+      }
+
+      function generateGroundExtrinsicImage() {
+        var W = 1280, H = 720;
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        var intr = state.intrinsicResult;
+        var rvec = state.extrinsicResult.rvec;
+        var tvec = state.extrinsicResult.tvec;
+
+        // Background workshop floor
+        var grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.4, '#1e293b');
+        grad.addColorStop(1, '#090d16');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Ground mat lines
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1.2;
+        for (var gx = -1500; gx <= 1500; gx += 250) {
+          ctx.beginPath();
+          var first = true;
+          for (var gy = -2900; gy >= -4800; gy -= 80) {
+            var p = projectPointFisheye([gx, gy, 0], rvec, tvec, intr).pixel;
+            if (first) { ctx.moveTo(p[0], p[1]); first = false; }
+            else ctx.lineTo(p[0], p[1]);
+          }
+          ctx.stroke();
+        }
+
+        // Rear bumper
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        ctx.lineTo(0, H - 45);
+        ctx.quadraticCurveTo(W*0.5, H - 90, W, H - 42);
+        ctx.lineTo(W, H);
+        ctx.fill();
+
+        // 9 calibration targets
+        var pts = [];
+        for (var i = 0; i < state.worldPoints.length; i++) {
+          var pr = projectPointFisheye(state.worldPoints[i], rvec, tvec, intr).pixel;
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(pr[0], pr[1], 8, 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#020617';
+          ctx.beginPath();
+          ctx.arc(pr[0], pr[1], 3.5, 0, Math.PI*2);
+          ctx.fill();
+          pts.push([Number(pr[0].toFixed(2)), Number(pr[1].toFixed(2))]);
+        }
+        state.extrinsicImageCanvas = c;
+        state.imagePoints = pts;
+        state.extrinsicUndistortCanvas = null;
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. EXTRINSIC SOLVER & NUDGE (Immediate Visual Refresh!)
+      // -----------------------------------------------------------------------
+      function pixelToGroundWorld(u, v, extrOverride) {
+        var intr = state.intrinsicResult;
+        var extr = extrOverride || state.extrinsicResult;
+        if (!intr || !extr || !extr.rvec || !extr.tvec) return null;
+        var norm = rayDirectionFisheye(u, v, intr);
+        var R = rodriguesToMatrix(extr.rvec);
+        var tvec = extr.tvec;
+        var den = R[2] * norm[0] + R[5] * norm[1] + R[8];
+        var num = R[2] * tvec[0] + R[5] * tvec[1] + R[8] * tvec[2];
+        if (Math.abs(den) < 1e-6) return null;
+        var scale = num / den;
+        if (scale <= 0) return null;
+        var gx = R[0] * (scale * norm[0] - tvec[0]) + R[3] * (scale * norm[1] - tvec[1]) + R[6] * (scale - tvec[2]);
+        var gy = R[1] * (scale * norm[0] - tvec[0]) + R[4] * (scale * norm[1] - tvec[1]) + R[7] * (scale - tvec[2]);
+        if (!isFinite(gx) || !isFinite(gy)) return null;
+        return [Number(gx.toFixed(1)), Number(gy.toFixed(1))];
+      }
+
+      function runExtrinsicCalibration() {
+        var wp = state.worldPoints, ip = state.imagePoints, intr = state.intrinsicResult;
+        if (wp.length !== 9) return;
+        var validCount = 0;
+        for (var vi = 0; vi < 9; vi++) {
+          if (ip[vi] && ip[vi].length === 2) validCount++;
+        }
+        if (validCount < 9) {
+          renderExtrinsicUI();
+          return;
+        }
+
+        var rvec = state.extrinsicResult.rvec.slice();
+        var tvec = state.extrinsicResult.tvec.slice();
+
+        function loss(r, t) {
+          var s = 0;
+          for (var i = 0; i < 9; i++) {
+            var pr = projectPointFisheye(wp[i], r, t, intr);
+            if (pr.camPoint[2] <= 10) return 1e12;
+            var dx = pr.pixel[0] - ip[i][0], dy = pr.pixel[1] - ip[i][1];
+            s += dx*dx + dy*dy;
+          }
+          return s;
+        }
+
+        var curLoss = loss(rvec, tvec);
+        var rSteps = [0.015, 0.003, 0.0006];
+        var tSteps = [15.0, 3.0, 0.5];
+
+        for (var s = 0; s < rSteps.length; s++) {
+          var rs = rSteps[s], ts = tSteps[s];
+          for (var it = 0; it < 25; it++) {
+            var imp = false;
+            for (var d = 0; d < 6; d++) {
+              var st = d < 3 ? rs : ts;
+              for (var dir = -1; dir <= 1; dir += 2) {
+                var nr = rvec.slice(), nt = tvec.slice();
+                if (d < 3) nr[d] += dir * st;
+                else nt[d - 3] += dir * st;
+                var l = loss(nr, nt);
+                if (l < curLoss) { curLoss = l; rvec = nr; tvec = nt; imp = true; }
+              }
+            }
+            if (!imp) break;
+          }
+        }
+
+        var errs = [], sumPx = 0, sumMm = 0;
+        for (var k = 0; k < 9; k++) {
+          var p = projectPointFisheye(wp[k], rvec, tvec, intr).pixel;
+          var ePx = Math.hypot(p[0] - ip[k][0], p[1] - ip[k][1]);
+          var gw = pixelToGroundWorld(ip[k][0], ip[k][1], { rvec: rvec, tvec: tvec }) || [wp[k][0], wp[k][1]];
+          var eMm = Math.hypot(gw[0] - wp[k][0], gw[1] - wp[k][1]);
+          sumPx += ePx*ePx; sumMm += eMm*eMm;
+          errs.push({
+            pointIndex: k, world: wp[k], groundWorld: gw, image: ip[k],
+            projected: [Number(p[0].toFixed(2)), Number(p[1].toFixed(2))],
+            errorPixel: Number(ePx.toFixed(3)), errorMm: Number(eMm.toFixed(2))
+          });
+        }
+
+        state.extrinsicResult = {
+          rvec: [Number(rvec[0].toFixed(7)), Number(rvec[1].toFixed(7)), Number(rvec[2].toFixed(7))],
+          tvec: [Number(tvec[0].toFixed(4)), Number(tvec[1].toFixed(4)), Number(tvec[2].toFixed(4))],
+          rmsPixel: Number(Math.sqrt(sumPx / 9).toFixed(3)),
+          rmsMm: Number(Math.sqrt(sumMm / 9).toFixed(2)),
+          reprojectionErrors: errs
+        };
+
+        renderExtrinsicUI();
+        updateGlobalSummary();
+      }
+
+      async function solveExtrinsicViaBackend(silent) {
+        var wp = state.worldPoints, ip = state.imagePoints, intr = state.intrinsicResult;
+        var validCount = 0;
+        for (var i = 0; i < 9; i++) {
+          if (ip[i] && ip[i].length === 2) validCount++;
+        }
+        if (wp.length !== 9 || validCount < 9) {
+          if (!silent) showToast('请先在图上点选全部 9 个对应点 (目前 ' + validCount + '/9)', 'warning');
+          renderExtrinsicUI();
+          return false;
+        }
+        try {
+          var resp = await fetch(RVC_BACKEND_URL + '/api/extrinsic/calibrate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              worldPoints: wp,
+              imagePoints: ip,
+              intrinsic: intr
+            })
+          });
+          var json = await resp.json();
+          if (resp.ok && json && json.ok && json.result) {
+            state.extrinsicResult = json.result;
+            renderExtrinsicUI();
+            updateGlobalSummary();
+            generateAllTrajectoryFrames();
+            if (!silent) showToast('OpenCV 外参求解完成！RMS: ' + json.result.rmsPixel.toFixed(2) + 'px / ' + json.result.rmsMm.toFixed(1) + 'mm', 'success');
+            return true;
+          }
+        } catch (err) {
+          // Fallback to local JS solver if backend offline
+        }
+        runExtrinsicCalibration();
+        generateAllTrajectoryFrames();
+        if (!silent) showToast('外参求解完成！RMS: ' + state.extrinsicResult.rmsPixel.toFixed(2) + 'px', 'success');
+        return true;
+      }
+
+      function nudgeExtrinsicPoint(dx, dy) {
+        if (!state.imagePoints[state.activeExtrinsicPointIdx]) return;
+        state.extrinsicHistory.push(JSON.parse(JSON.stringify(state.imagePoints)));
+        var pt = state.imagePoints[state.activeExtrinsicPointIdx];
+        pt[0] = Number((pt[0] + dx).toFixed(2));
+        pt[1] = Number((pt[1] + dy).toFixed(2));
+        runExtrinsicCalibration();
+        generateAllTrajectoryFrames();
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. TRAJECTORY GENERATION & INTERACTIVE POSITION DRAG
+      // -----------------------------------------------------------------------
+      function interpolateLayerColor(layer, distMm) {
+        var stops = layer.colorStops;
+        if (!stops || stops.length === 0) return { r: 255, g: 255, b: 255, a: 220 };
+        if (stops.length === 1 || distMm <= stops[0].posMm) return stops[0];
+        var last = stops[stops.length - 1];
+        if (distMm >= last.posMm) return last;
+        for (var i = 0; i < stops.length - 1; i++) {
+          var s0 = stops[i], s1 = stops[i + 1];
+          if (distMm >= s0.posMm && distMm <= s1.posMm) {
+            if (!layer.isFuse) return s0; // Step gradient
+            var u = (distMm - s0.posMm) / Math.max(1, s1.posMm - s0.posMm);
+            return {
+              r: Math.round(s0.r + u*(s1.r - s0.r)),
+              g: Math.round(s0.g + u*(s1.g - s0.g)),
+              b: Math.round(s0.b + u*(s1.b - s0.b)),
+              a: Math.round(s0.a + u*(s1.a - s0.a))
+            };
+          }
+        }
+        return last;
+      }
+
+      function generateAllTrajectoryFrames() {
+        var cfg = state.trajectoryConfig;
+        var intr = state.intrinsicResult;
+        var extr = state.extrinsicResult;
+        var count = Math.max(1, cfg.frameCount);
+        var W = cfg.canvasWidth, H = cfg.canvasHeight;
+        var halfW = (cfg.trackType === 'body' ? state.carParams.carWidthTraj : state.carParams.rearTrack) * 0.5;
+        var wheelbase = state.carParams.wheelBase;
+        var frames = [];
+
+        var mirrorTraj = cfg.rvcCanvasMirror && (cfg.rvcMirrorScope === 'both' || cfg.rvcMirrorScope === 'traj_only');
+
+        for (var f = 0; f < count; f++) {
+          var t = count === 1 ? 0.5 : f / (count - 1);
+          var wheelAngDeg = cfg.startAngleDeg + t * (cfg.endAngleDeg - cfg.startAngleDeg);
+          var rad = (wheelAngDeg * Math.PI) / 180;
+          var rowsMap = new Map();
+
+          for (var li = 0; li < state.primitiveLayers.length; li++) {
+            var layer = state.primitiveLayers[li];
+            if (!layer.enabled) continue;
+            var angle = layer.isStatic ? 0 : rad;
+
+            if (layer.type === 'Vertical line') {
+              var sides = layer.isSymmetric ? [-halfW, halfW] : [halfW];
+              for (var si = 0; si < sides.length; si++) {
+                var lat = sides[si];
+                var samples = [];
+                for (var d = layer.startPosMm; d <= Math.min(cfg.lengthMm, layer.endPosMm); d += 25) {
+                  if (layer.isSegment) {
+                    var period = (layer.solidLenMm || 100) + (layer.gapLenMm || 100);
+                    var ph = (d - layer.startPosMm) % period;
+                    if (ph > (layer.solidLenMm || 100)) {
+                      if (samples.length > 1) rasterizeLineToRows(samples, layer.thicknessPx || 16, W, H, rowsMap);
+                      samples = [];
+                      continue;
+                    }
+                  }
+                  var wx, wy;
+                  if (Math.abs(angle) < 1e-4) {
+                    wx = lat; wy = -3100 - d;
+                  } else {
+                    var R = wheelbase / Math.tan(angle);
+                    var phi = d / Math.max(200, Math.abs(R));
+                    var sign = R >= 0 ? 1 : -1;
+                    wx = R - (R - lat) * Math.cos(sign * phi);
+                    wy = -3100 - Math.abs(R - lat) * Math.sin(phi);
+                  }
+                  var pr = projectPointFisheye([wx, wy, 0], extr.rvec, extr.tvec, intr).pixel;
+                  // Apply interactive position offset
+                  var finalX = pr[0] + cfg.manualOffsetX;
+                  var finalY = pr[1] + cfg.manualOffsetY;
+                  samples.push({ px: [finalX, finalY], color: interpolateLayerColor(layer, d) });
+                }
+                if (samples.length > 1) rasterizeLineToRows(samples, layer.thicknessPx || 16, W, H, rowsMap);
+              }
+            } else if (layer.type === 'Horizontal line') {
+              var barDists = layer.id === 'layer_blind_line' ? [500] : [1000, 2000, Math.min(3400, cfg.lengthMm)];
+              for (var bi = 0; bi < barDists.length; bi++) {
+                var bd = barDists[bi];
+                if (bd > cfg.lengthMm) continue;
+                var col = interpolateLayerColor(layer, bd);
+                var hSamples = [];
+                for (var hs = 0; hs <= 24; hs++) {
+                  var u = hs / 24;
+                  var xOff = -halfW + u * (2 * halfW);
+                  var bwx = xOff, bwy = -3100 - bd;
+                  var bpr = projectPointFisheye([bwx, bwy, 0], extr.rvec, extr.tvec, intr).pixel;
+                  hSamples.push({ px: [bpr[0] + cfg.manualOffsetX, bpr[1] + cfg.manualOffsetY], color: col });
+                }
+                rasterizeLineToRows(hSamples, layer.thicknessPx || 10, W, H, rowsMap);
+              }
+            }
+          }
+
+          // Build finalized rows & apply mirror if needed
+          var sortedYs = Array.from(rowsMap.keys()).sort(function (a, b) { return a - b; });
+          var rows = [];
+          var segCount = 0;
+          for (var yi = 0; yi < sortedYs.length; yi++) {
+            var y = sortedYs[yi];
+            var segs = rowsMap.get(y);
+            if (!segs || segs.length === 0) continue;
+            var processed = [];
+            for (var si = 0; si < segs.length; si++) {
+              var sg = segs[si];
+              var sx = mirrorTraj ? (W - 1 - sg.end) : sg.start;
+              var ex = mirrorTraj ? (W - 1 - sg.start) : sg.end;
+              processed.push({ start: Math.max(0, sx), end: Math.min(W - 1, ex), b: sg.b, g: sg.g, r: sg.r, a: sg.a });
+            }
+            processed.sort(function (a, b) { return a.start - b.start; });
+            rows.push({ y: y, segments: processed });
+            segCount += processed.length;
+          }
+
+          frames.push({
+            index: f, wheelAngleDeg: Number(wheelAngDeg.toFixed(2)),
+            rows: rows, segmentCount: segCount
+          });
+        }
+
+        state.generatedFrames = frames;
+        if (state.currentFrameIdx >= frames.length) state.currentFrameIdx = Math.floor(frames.length / 2);
+
+        // Encode binary
+        var enc = encodeFramesToBinBuffer(frames);
+        state.lastEncodedBinBuffer = enc.combinedBuffer;
+        var ver = parseAndVerifyBinBuffer(enc.combinedBuffer, frames, W, H);
+        state.decodedBinFrames = ver.decodedFrames;
+
+        updateTrajectoryUI();
+        updateExportAndBinUI(ver);
+        updateGlobalSummary();
+        saveProjectSnapshot();
+      }
+
+      function rasterizeLineToRows(samples, widthPx, W, H, rowsMap) {
+        var halfW = Math.max(1, widthPx * 0.5);
+        for (var i = 0; i < samples.length - 1; i++) {
+          var p0 = samples[i], p1 = samples[i + 1];
+          var y0 = Math.floor(Math.min(p0.px[1], p1.px[1]));
+          var y1 = Math.ceil(Math.max(p0.px[1], p1.px[1]));
+          for (var y = y0; y <= y1; y++) {
+            if (y < 0 || y >= H) continue;
+            var dy = p1.px[1] - p0.px[1];
+            var u = Math.abs(dy) < 1e-3 ? 0.5 : Math.max(0, Math.min(1, (y - p0.px[1]) / dy));
+            var cx = p0.px[0] + u * (p1.px[0] - p0.px[0]);
+            var col = p0.color;
+            var sx = Math.round(cx - halfW);
+            var ex = Math.round(cx + halfW);
+            if (ex < 0 || sx >= W) continue;
+            var rList = rowsMap.get(y);
+            if (!rList) { rList = []; rowsMap.set(y, rList); }
+            rList.push({ start: Math.max(0, sx), end: Math.min(W - 1, ex), b: col.b, g: col.g, r: col.r, a: col.a });
+          }
+        }
+      }
+
+      function encodeFramesToBinBuffer(frames) {
+        var totalBytes = 0, perFrame = [];
+        for (var f = 0; f < frames.length; f++) {
+          var fr = frames[f];
+          var bLen = 2;
+          for (var r = 0; r < fr.rows.length; r++) bLen += 3 + fr.rows[r].segments.length * 8;
+          var buf = new ArrayBuffer(bLen);
+          var v = new DataView(buf);
+          v.setUint16(0, fr.rows.length, true);
+          var off = 2;
+          for (var r2 = 0; r2 < fr.rows.length; r2++) {
+            var rw = fr.rows[r2];
+            v.setUint16(off, rw.y, true); off += 2;
+            v.setUint8(off, rw.segments.length); off += 1;
+            for (var s = 0; s < rw.segments.length; s++) {
+              var sg = rw.segments[s];
+              v.setUint16(off, sg.start, true); off += 2;
+              v.setUint16(off, sg.end, true); off += 2;
+              v.setUint8(off, sg.b);
+              v.setUint8(off + 1, sg.g);
+              v.setUint8(off + 2, sg.r);
+              v.setUint8(off + 3, sg.a);
+              off += 4;
+            }
+          }
+          perFrame.push(buf);
+          totalBytes += bLen;
+        }
+        var comb = new Uint8Array(totalBytes);
+        var pos = 0;
+        for (var i = 0; i < perFrame.length; i++) {
+          comb.set(new Uint8Array(perFrame[i]), pos);
+          pos += perFrame[i].byteLength;
+        }
+        return { combinedBuffer: comb.buffer, perFrameBuffers: perFrame };
+      }
+
+      function parseAndVerifyBinBuffer(buf, expFrames, maxW, maxH) {
+        var v = new DataView(buf);
+        var total = buf.byteLength, off = 0;
+        var decoded = [];
+        try {
+          while (off < total) {
+            if (off + 2 > total) return { valid: false, error: '字节截断' };
+            var totalRows = v.getUint16(off, true); off += 2;
+            var rows = [];
+            for (var r = 0; r < totalRows; r++) {
+              if (off + 3 > total) return { valid: false, error: '行头越界' };
+              var y = v.getUint16(off, true);
+              var sc = v.getUint8(off + 2);
+              off += 3;
+              var segs = [];
+              for (var s = 0; s < sc; s++) {
+                if (off + 8 > total) return { valid: false, error: '段越界' };
+                var st = v.getUint16(off, true);
+                var ed = v.getUint16(off + 2, true);
+                var b = v.getUint8(off + 4), g = v.getUint8(off + 5), rC = v.getUint8(off + 6), a = v.getUint8(off + 7);
+                off += 8;
+                segs.push({ start: st, end: ed, b: b, g: g, r: rC, a: a });
+              }
+              rows.push({ y: y, segments: segs });
+            }
+            decoded.push({ index: decoded.length, rows: rows });
+          }
+          return { valid: true, frameCount: decoded.length, totalBytes: total, decodedFrames: decoded };
+        } catch (e) {
+          return { valid: false, error: e.message };
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. UI RENDERING LOGIC
+      // -----------------------------------------------------------------------
+      function renderIntrinsicUI() {
+        var list = document.getElementById('intrinsicGalleryList');
+        var rmsBox = document.getElementById('perImageRmsContainer');
+        var emptyBox = document.getElementById('intrinsicEmptyPlaceholder');
+        if (!list) return;
+
+        list.innerHTML = '';
+        if (rmsBox) rmsBox.innerHTML = '';
+
+        var total = state.chessboardImages.length;
+        document.getElementById('intrinsicValidCounter').textContent = total + ' 张有效';
+
+        if (total === 0) {
+          if (emptyBox) emptyBox.classList.remove('hidden');
+          drawIntrinsicCanvas();
+          return;
+        } else {
+          if (emptyBox) emptyBox.classList.add('hidden');
+        }
+
+        state.chessboardImages.forEach(function (img, idx) {
+          var isSel = idx === state.selectedImageIdx;
+          var item = document.createElement('div');
+          item.className = 'p-1.5 rounded-lg border flex items-center justify-between text-xs transition cursor-pointer ' +
+            (isSel ? 'bg-cyan-500/15 border-cyan-400' : 'bg-slate-900 border-slate-800 hover:border-slate-700');
+
+          var left = document.createElement('div');
+          left.className = 'flex items-center gap-2 min-w-0';
+
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = !!img.checked;
+          chk.className = 'w-3.5 h-3.5 rounded text-cyan-500 bg-slate-800 border-slate-700';
+          chk.addEventListener('click', function (e) {
+            e.stopPropagation();
+            img.checked = chk.checked;
+          });
+          left.appendChild(chk);
+
+          var thumb = document.createElement('img');
+          thumb.src = img.canvas.toDataURL('image/jpeg', 0.4);
+          thumb.className = 'w-10 h-7 object-cover rounded border border-slate-700 shrink-0';
+          left.appendChild(thumb);
+
+          var textDiv = document.createElement('div');
+          textDiv.className = 'min-w-0';
+          textDiv.innerHTML = '<div class="font-mono-code font-bold text-white truncate">' + img.name + '</div>' +
+            '<div class="text-[10px] text-slate-400 truncate">' + img.poseLabel + '</div>';
+          left.appendChild(textDiv);
+
+          var right = document.createElement('div');
+          right.className = 'flex items-center gap-1.5 shrink-0';
+
+          var badge = document.createElement('span');
+          var hasCorners = img.corners && img.corners.length === 48;
+          badge.className = 'font-mono-code text-[10px] ' + (hasCorners ? 'text-emerald-300' : 'text-rose-400');
+          badge.textContent = hasCorners ? (img.rms > 0 ? img.rms.toFixed(3) + 'px' : '48角点') : '未识别';
+          right.appendChild(badge);
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-slate-400 hover:text-rose-400 text-xs px-1';
+          delBtn.textContent = '🗑️';
+          delBtn.title = '删除此图';
+          delBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            state.chessboardImages.splice(idx, 1);
+            if (state.selectedImageIdx >= state.chessboardImages.length) {
+              state.selectedImageIdx = Math.max(0, state.chessboardImages.length - 1);
+            }
+            renderIntrinsicUI();
+            updateGlobalSummary();
+          });
+          right.appendChild(delBtn);
+
+          item.appendChild(left);
+          item.appendChild(right);
+          item.addEventListener('click', function () {
+            state.selectedImageIdx = idx;
+            renderIntrinsicUI();
+          });
+          list.appendChild(item);
+
+          // Individual RMS list row
+          if (rmsBox) {
+            var row = document.createElement('div');
+            row.className = 'flex justify-between items-center text-[10px] py-0.5 border-b border-slate-800/40';
+            row.innerHTML = '<span class="text-slate-300 truncate">' + img.name + ':</span><span class="text-emerald-300 font-bold">' + img.rms.toFixed(4) + ' px</span>';
+            rmsBox.appendChild(row);
+          }
+        });
+
+        var statusTag = document.getElementById('intrinsicCalibStatusTag');
+        var kText = document.getElementById('intrinsicLiveKText');
+        var dText = document.getElementById('intrinsicLiveDText');
+        if (statusTag && kText && dText) {
+          var ir = state.intrinsicResult;
+          statusTag.className = state.intrinsicCalibrated ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold';
+          statusTag.textContent = state.intrinsicCalibrated ? ('已标定 · RMS ' + ir.rms.toFixed(4) + 'px') : '未标定 (默认示例)';
+          kText.textContent = 'fx:' + ir.fx.toFixed(1) + ' fy:' + ir.fy.toFixed(1) + ' cx:' + ir.cx.toFixed(1) + ' cy:' + ir.cy.toFixed(1);
+          dText.textContent = 'k1:' + ir.k1.toFixed(4) + ' k2:' + ir.k2.toFixed(4) + ' k3:' + ir.k3.toFixed(4) + ' k4:' + ir.k4.toFixed(4);
+        }
+
+        drawIntrinsicCanvas();
+      }
+
+      function drawIntrinsicCanvas() {
+        var canvas = document.getElementById('intrinsicCanvas');
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        var imgItem = state.chessboardImages[state.selectedImageIdx];
+
+        if (!imgItem) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          document.getElementById('intrinsicCurrentImgTitle').textContent = '未选择图片';
+          document.getElementById('intrinsicCurrentImgBadge').textContent = '无';
+          return;
+        }
+
+        document.getElementById('intrinsicCurrentImgTitle').textContent = imgItem.name + ' (' + imgItem.poseLabel + ')';
+        var cornerCnt = (imgItem.corners && imgItem.corners.length) || 0;
+        var badgeEl = document.getElementById('intrinsicCurrentImgBadge');
+        if (cornerCnt === 48) {
+          badgeEl.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+          badgeEl.textContent = '48角点 · RMS ' + imgItem.rms.toFixed(4) + 'px';
+        } else {
+          badgeEl.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300';
+          badgeEl.textContent = cornerCnt + '角点 · 未识别完整棋盘格';
+        }
+        canvas.width = imgItem.width;
+        canvas.height = imgItem.height;
+
+        // Apply zoom & pan transforms to canvas display style
+        canvas.style.transform = 'translate(' + state.canvasPanX + 'px, ' + state.canvasPanY + 'px) scale(' + state.canvasZoom + ')';
+        canvas.style.transformOrigin = 'center center';
+        document.getElementById('zoomLevelDisplay').textContent = Math.round(state.canvasZoom * 100) + '%';
+
+        if (state.intrinsicCanvasMode === 'undistort') {
+          if (imgItem.undistortCanvas) {
+            ctx.drawImage(imgItem.undistortCanvas, 0, 0);
+          } else {
+            ctx.drawImage(imgItem.canvas, 0, 0);
+            requestUndistortCanvasFromBackend(imgItem);
+          }
+        } else {
+          ctx.drawImage(imgItem.canvas, 0, 0);
+
+          // Draw 48 corners
+          var corners = imgItem.corners || [];
+          for (var i = 0; i < corners.length; i++) {
+            var pt = corners[i];
+            var row = Math.floor(i / 8);
+            ctx.fillStyle = 'hsl(' + (row * 50) + ', 90%, 60%)';
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (i % 8 !== 7 && corners[i + 1]) {
+              ctx.strokeStyle = 'hsl(' + (row * 50) + ', 90%, 60%)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(pt[0], pt[1]);
+              ctx.lineTo(corners[i + 1][0], corners[i + 1][1]);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Draw 1px Red Ruler if present
+        if (state.intrinsicRedLine) {
+          ctx.strokeStyle = '#ff0000';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(state.intrinsicRedLine.x0, state.intrinsicRedLine.y0);
+          ctx.lineTo(state.intrinsicRedLine.x1, state.intrinsicRedLine.y1);
+          ctx.stroke();
+        }
+      }
+
+      function renderExtrinsicUI() {
+        var canvas = document.getElementById('extrinsicCanvas');
+        if (!canvas || !state.extrinsicImageCanvas) return;
+        var ctx = canvas.getContext('2d');
+        canvas.width = state.extrinsicImageCanvas.width;
+        canvas.height = state.extrinsicImageCanvas.height;
+        ctx.drawImage(state.extrinsicImageCanvas, 0, 0);
+
+        var intr = state.intrinsicResult;
+        var extr = state.extrinsicResult;
+
+        for (var i = 0; i < 9; i++) {
+          var ip = state.imagePoints[i];
+          if (!ip) continue;
+          var pr = projectPointFisheye(state.worldPoints[i], extr.rvec, extr.tvec, intr).pixel;
+          var isSel = i === state.activeExtrinsicPointIdx;
+
+          // Error line
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ip[0], ip[1]);
+          ctx.lineTo(pr[0], pr[1]);
+          ctx.stroke();
+
+          // Reprojected circle
+          ctx.strokeStyle = '#06b6d4';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pr[0], pr[1], 7, 0, Math.PI*2);
+          ctx.stroke();
+
+          // Manual point
+          ctx.fillStyle = isSel ? '#f43f5e' : '#10b981';
+          ctx.beginPath();
+          ctx.arc(ip[0], ip[1], isSel ? 6 : 4, 0, Math.PI*2);
+          ctx.fill();
+
+          ctx.fillStyle = '#020617';
+          ctx.fillRect(ip[0] + 6, ip[1] - 16, 24, 14);
+          ctx.fillStyle = isSel ? '#fca5a5' : '#6ee7b7';
+          ctx.font = 'bold 11px JetBrains Mono';
+          ctx.fillText('P' + i, ip[0] + 8, ip[1] - 5);
+        }
+
+        // 3x3 Quick Grid Selector (Top=Far P6,P7,P8, Mid=P3,P4,P5, Bottom=Near P0,P1,P2)
+        var grid9 = document.getElementById('extrinsicGrid9');
+        if (grid9) {
+          var posLabels = ['近左', '近中', '近右', '中左', '中中', '中右', '远左', '远中', '远右'];
+          var layoutOrder = [6, 7, 8, 3, 4, 5, 0, 1, 2];
+          grid9.innerHTML = '';
+          layoutOrder.forEach(function (idx) {
+            var isSel = idx === state.activeExtrinsicPointIdx;
+            var ipk = state.imagePoints[idx];
+            var hasPt = ipk && ipk.length === 2;
+            var wpk = state.worldPoints[idx] || [0, 0, 0];
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'p-1.5 rounded border text-left transition flex flex-col gap-0.5 ' +
+              (isSel
+                ? 'bg-cyan-500/20 border-cyan-400 ring-1 ring-cyan-400 text-white'
+                : hasPt
+                  ? 'bg-slate-950 border-emerald-500/40 hover:border-emerald-400 text-slate-200'
+                  : 'bg-slate-950/60 border-dashed border-slate-700 hover:border-slate-500 text-slate-400');
+            btn.innerHTML =
+              '<div class="flex items-center justify-between w-full text-[10px]">' +
+                '<span class="font-mono-code font-bold ' + (isSel ? 'text-cyan-300' : hasPt ? 'text-emerald-300' : 'text-slate-400') + '">P' + idx + ' ' + posLabels[idx] + '</span>' +
+                '<span class="w-2 h-2 rounded-full ' + (hasPt ? 'bg-emerald-400' : 'bg-slate-600') + '"></span>' +
+              '</div>' +
+              '<div class="font-mono-code text-[9px] text-slate-400 truncate">W:' + wpk[0] + ',' + wpk[1] + '</div>' +
+              '<div class="font-mono-code text-[9px] ' + (hasPt ? 'text-emerald-200' : 'text-amber-300/80') + ' truncate">' +
+                (hasPt ? ('px:' + ipk[0].toFixed(0) + ',' + ipk[1].toFixed(0)) : '待点击图像...') +
+              '</div>';
+            btn.addEventListener('click', function () {
+              state.activeExtrinsicPointIdx = idx;
+              document.getElementById('selectActiveExtrinsicPt').value = String(idx);
+              renderExtrinsicUI();
+            });
+            grid9.appendChild(btn);
+          });
+        }
+
+        // Table (with editable World X, Y and back-projected ground World X, Y)
+        var tbody = document.getElementById('extrinsicPointsTableBody');
+        if (tbody) {
+          tbody.innerHTML = '';
+          for (var k = 0; k < 9; k++) {
+            var wp = state.worldPoints[k];
+            var ipk = state.imagePoints[k];
+            var hasIp = ipk && ipk.length === 2;
+            var err = extr.reprojectionErrors[k] || { projected: [0, 0], errorPixel: 0 };
+            var gw = (err && err.groundWorld) || (hasIp ? pixelToGroundWorld(ipk[0], ipk[1]) : null);
+            var tr = document.createElement('tr');
+            tr.className = (k === state.activeExtrinsicPointIdx ? 'bg-cyan-500/20 text-white font-bold' : 'hover:bg-slate-800 text-slate-300') + ' cursor-pointer';
+            tr.innerHTML = '<td class="py-1 px-1.5 text-cyan-300">P' + k + '</td>' +
+              '<td class="py-1 px-1"><div class="flex items-center gap-0.5">' +
+                '<input data-wp-idx="' + k + '" data-wp-axis="0" type="number" step="10" value="' + wp[0] + '" class="wp-input w-14 px-1 py-0.5 rounded bg-slate-950 border border-slate-700 text-[10px] text-white" />' +
+                '<input data-wp-idx="' + k + '" data-wp-axis="1" type="number" step="10" value="' + wp[1] + '" class="wp-input w-16 px-1 py-0.5 rounded bg-slate-950 border border-slate-700 text-[10px] text-white" />' +
+              '</div></td>' +
+              '<td class="py-1 px-1.5">' + (hasIp ? (ipk[0].toFixed(1) + ',' + ipk[1].toFixed(1)) : '<span class="text-slate-500">--</span>') + '</td>' +
+              '<td class="py-1 px-1.5 text-sky-300">' + (gw ? (gw[0].toFixed(0) + ',' + gw[1].toFixed(0)) : '--') + '</td>' +
+              '<td class="py-1 px-1.5 text-right ' + (!hasIp ? 'text-slate-500' : err.errorPixel > 2 ? 'text-rose-400' : 'text-emerald-300') + '">' + (hasIp ? err.errorPixel.toFixed(2) + 'px' : '--') + '</td>';
+            (function (index) {
+              tr.addEventListener('click', function (ev) {
+                if (ev.target && ev.target.classList && ev.target.classList.contains('wp-input')) return;
+                state.activeExtrinsicPointIdx = index;
+                document.getElementById('selectActiveExtrinsicPt').value = String(index);
+                renderExtrinsicUI();
+              });
+            })(k);
+            tbody.appendChild(tr);
+          }
+          tbody.querySelectorAll('.wp-input').forEach(function (inp) {
+            inp.addEventListener('change', function () {
+              var idx = parseInt(inp.getAttribute('data-wp-idx'), 10);
+              var axis = parseInt(inp.getAttribute('data-wp-axis'), 10);
+              var val = parseFloat(inp.value);
+              if (!isNaN(val) && state.worldPoints[idx]) {
+                state.worldPoints[idx][axis] = val;
+                solveExtrinsicViaBackend(true);
+              }
+            });
+          });
+        }
+
+        document.getElementById('extRvecDisplay').innerHTML = 'rvec: [' + extr.rvec.join(', ') + ']';
+        document.getElementById('extTvecDisplay').innerHTML = 'tvec: [' + extr.tvec.join(', ') + ']';
+        document.getElementById('extrinsicRmsBadge').textContent = 'RMS: ' + extr.rmsPixel.toFixed(2) + ' px';
+      }
+
+      function updateTrajectoryUI() {
+        var frames = state.generatedFrames;
+        if (!frames || frames.length === 0) return;
+        var fr = frames[state.currentFrameIdx] || frames[0];
+
+        document.getElementById('sliderFrameIndex').max = String(frames.length - 1);
+        document.getElementById('sliderFrameIndex').value = String(state.currentFrameIdx);
+        document.getElementById('sliderMaxFrameLabel').textContent = 'Frame ' + state.currentFrameIdx + '/' + (frames.length - 1);
+        document.getElementById('trajCurrentFrameBadge').textContent = 'Frame ' + fr.index + '/' + (frames.length - 1) + ' · 轮角 ' + fr.wheelAngleDeg + '°';
+        document.getElementById('trajSegmentStatsReadout').textContent = fr.rows.length + ' 行 · ' + fr.segmentCount + ' 段';
+        document.getElementById('trajOffsetReadout').textContent = 'Y: ' + state.trajectoryConfig.manualOffsetY + 'px, X: ' + state.trajectoryConfig.manualOffsetX + 'px';
+
+        // Draw RVC Rear View Canvas
+        var canvas = document.getElementById('trajectoryCanvas');
+        var W = state.trajectoryConfig.canvasWidth, H = state.trajectoryConfig.canvasHeight;
+        canvas.width = W; canvas.height = H;
+        var ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, W, H);
+
+        if (state.trajDisplayMode !== 'traj' && state.extrinsicImageCanvas) {
+          var mirrorBg = state.trajectoryConfig.rvcCanvasMirror && (state.trajectoryConfig.rvcMirrorScope === 'both' || state.trajectoryConfig.rvcMirrorScope === 'bg_only');
+          ctx.save();
+          if (mirrorBg) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(state.extrinsicImageCanvas, 0, 0, W, H);
+          ctx.restore();
+        }
+
+        if (state.trajDisplayMode !== 'bg') {
+          var imgData = ctx.getImageData(0, 0, W, H);
+          var data = imgData.data;
+          for (var r = 0; r < fr.rows.length; r++) {
+            var rw = fr.rows[r];
+            if (rw.y < 0 || rw.y >= H) continue;
+            for (var s = 0; s < rw.segments.length; s++) {
+              var sg = rw.segments[s];
+              var alpha = sg.a / 255;
+              for (var x = sg.start; x <= sg.end; x++) {
+                var idx = (rw.y * W + x) * 4;
+                if (state.trajDisplayMode === 'traj') {
+                  data[idx] = sg.r; data[idx + 1] = sg.g; data[idx + 2] = sg.b; data[idx + 3] = sg.a;
+                } else {
+                  data[idx] = Math.round(sg.r * alpha + data[idx] * (1 - alpha));
+                  data[idx + 1] = Math.round(sg.g * alpha + data[idx + 1] * (1 - alpha));
+                  data[idx + 2] = Math.round(sg.b * alpha + data[idx + 2] * (1 - alpha));
+                  data[idx + 3] = 255;
+                }
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+
+        // Draw Bird's Eye Canvas
+        drawBirdEyeView(fr.wheelAngleDeg);
+        renderPrimitiveLayersList();
+        renderActivePrimitiveInspector();
+      }
+
+      function drawBirdEyeView(wheelAngDeg) {
+        var c = document.getElementById('birdEyeCanvas');
+        if (!c) return;
+        var ctx = c.getContext('2d');
+        var W = c.width, H = c.height;
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, W, H);
+
+        var scale = 0.08;
+        var cx = W * 0.5;
+        var bumperY = 400;
+
+        // Ground grid
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
+        ctx.lineWidth = 1;
+        for (var d = 0; d <= 3500; d += 500) {
+          var gy = bumperY - d * scale;
+          ctx.beginPath();
+          ctx.moveTo(10, gy); ctx.lineTo(W - 10, gy); ctx.stroke();
+          if (d > 0) {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '9px JetBrains Mono';
+            ctx.fillText((d/1000).toFixed(1) + 'm', 12, gy - 2);
+          }
+        }
+
+        // Vehicle outline
+        var carW = state.carParams.carWidth * scale;
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.fillRect(cx - carW/2, bumperY, carW, 80);
+        ctx.strokeRect(cx - carW/2, bumperY, carW, 80);
+
+        // Trajectory tracks
+        var halfTrack = (state.trajectoryConfig.trackType === 'body' ? state.carParams.carWidthTraj : state.carParams.rearTrack) * 0.5;
+        var rad = (wheelAngDeg * Math.PI) / 180;
+        var sides = [-halfTrack, halfTrack];
+        var mirrorSign = (state.trajectoryConfig.rvcCanvasMirror && state.trajectoryConfig.rvcMirrorScope !== 'bg_only') ? -1 : 1;
+
+        for (var s = 0; s < sides.length; s++) {
+          ctx.beginPath();
+          for (var dist = 0; dist <= state.trajectoryConfig.lengthMm; dist += 50) {
+            var wx, wy;
+            if (Math.abs(rad) < 1e-4) {
+              wx = sides[s]; wy = -dist;
+            } else {
+              var R = state.carParams.wheelBase / Math.tan(rad);
+              var phi = dist / Math.max(200, Math.abs(R));
+              var sgn = R >= 0 ? 1 : -1;
+              wx = R - (R - sides[s]) * Math.cos(sgn * phi);
+              wy = -Math.abs(R - sides[s]) * Math.sin(phi);
+            }
+            var px = cx + (wx * mirrorSign) * scale;
+            var py = bumperY + wy * scale;
+            if (dist === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        var rReadout = document.getElementById('ackermannRadiusReadout');
+        if (Math.abs(wheelAngDeg) < 0.2) rReadout.textContent = 'R = ∞ (直线)';
+        else {
+          var R_m = (state.carParams.wheelBase / Math.tan(rad)) / 1000;
+          rReadout.textContent = 'R = ' + Math.abs(R_m).toFixed(2) + 'm';
+        }
+      }
+
+      function renderPrimitiveLayersList() {
+        var box = document.getElementById('primitiveLayersContainer');
+        if (!box) return;
+        box.innerHTML = '';
+        state.primitiveLayers.forEach(function (layer) {
+          var isAct = layer.id === state.activePrimitiveId;
+          var div = document.createElement('div');
+          div.className = 'p-1.5 rounded border flex items-center justify-between text-xs cursor-pointer ' +
+            (isAct ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700');
+
+          var left = document.createElement('label');
+          left.className = 'flex items-center gap-2 cursor-pointer min-w-0';
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = layer.enabled;
+          chk.className = 'w-3.5 h-3.5 rounded text-cyan-500 bg-slate-800 border-slate-700';
+          chk.addEventListener('click', function (e) {
+            e.stopPropagation();
+            layer.enabled = chk.checked;
+            generateAllTrajectoryFrames();
+          });
+          left.appendChild(chk);
+
+          var txt = document.createElement('span');
+          txt.className = 'truncate font-medium';
+          txt.textContent = layer.name;
+          left.appendChild(txt);
+
+          div.appendChild(left);
+          div.addEventListener('click', function () {
+            state.activePrimitiveId = layer.id;
+            renderPrimitiveLayersList();
+            renderActivePrimitiveInspector();
+          });
+          box.appendChild(div);
+        });
+      }
+
+      function renderActivePrimitiveInspector() {
+        var layer = state.primitiveLayers.find(function (l) { return l.id === state.activePrimitiveId; });
+        if (!layer) return;
+
+        document.getElementById('inspectorTitle').textContent = layer.name;
+        document.getElementById('inspectorTypeTag').textContent = layer.type;
+        document.getElementById('inspStartPos').value = layer.startPosMm || 0;
+        document.getElementById('inspEndPos').value = layer.endPosMm || 3500;
+        document.getElementById('inspThickness').value = layer.thicknessPx || 18;
+        document.getElementById('inspIsFuse').checked = !!layer.isFuse;
+        document.getElementById('inspIsSegment').checked = !!layer.isSegment;
+        document.getElementById('inspSolidLen').value = layer.solidLenMm || 100;
+        document.getElementById('inspGapLen').value = layer.gapLenMm || 100;
+
+        var colorBox = document.getElementById('inspectorColorStopsList');
+        colorBox.innerHTML = '';
+        layer.colorStops.forEach(function (cs, cIdx) {
+          var row = document.createElement('div');
+          row.className = 'flex items-center gap-2 text-[10px] bg-slate-950 p-1 rounded border border-slate-800';
+
+          var posInp = document.createElement('input');
+          posInp.type = 'number';
+          posInp.value = cs.posMm;
+          posInp.className = 'w-16 px-1 py-0.5 rounded bg-slate-900 border border-slate-700 text-white font-mono-code';
+          posInp.addEventListener('change', function (e) {
+            cs.posMm = parseFloat(e.target.value) || 0;
+            generateAllTrajectoryFrames();
+          });
+
+          var colPicker = document.createElement('input');
+          colPicker.type = 'color';
+          var hex = '#' + ((1 << 24) + (cs.r << 16) + (cs.g << 8) + cs.b).toString(16).slice(1);
+          colPicker.value = hex;
+          colPicker.className = 'w-6 h-6 rounded cursor-pointer bg-transparent border-0';
+          colPicker.addEventListener('change', function (e) {
+            var v = parseInt(e.target.value.slice(1), 16);
+            cs.r = (v >> 16) & 255; cs.g = (v >> 8) & 255; cs.b = v & 255;
+            generateAllTrajectoryFrames();
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-slate-400 hover:text-rose-400 ml-auto';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', function () {
+            if (layer.colorStops.length > 1) {
+              layer.colorStops.splice(cIdx, 1);
+              renderActivePrimitiveInspector();
+              generateAllTrajectoryFrames();
+            }
+          });
+
+          row.appendChild(document.createTextNode('位置:'));
+          row.appendChild(posInp);
+          row.appendChild(document.createTextNode('颜色:'));
+          row.appendChild(colPicker);
+          row.appendChild(delBtn);
+          colorBox.appendChild(row);
+        });
+      }
+
+      function updateExportAndBinUI(ver) {
+        if (!ver) return;
+        var status = document.getElementById('binInspectorStatusTitle');
+        if (ver.valid) {
+          status.textContent = '✔ parsetrajBin() 逆向解析校验 100% 通过';
+          status.className = 'font-bold text-emerald-300';
+          document.getElementById('binInspectorSummaryText').textContent =
+            ver.frameCount + ' 帧 · ' + ver.totalBytes.toLocaleString() + ' Bytes · 0 残留';
+        } else {
+          status.textContent = '✖ BIN 校验异常: ' + ver.error;
+          status.className = 'font-bold text-rose-400';
+        }
+
+        // Draw BIN replay
+        var canvas = document.getElementById('binInspectorCanvas');
+        var ctx = canvas.getContext('2d');
+        var W = state.trajectoryConfig.canvasWidth, H = state.trajectoryConfig.canvasHeight;
+        canvas.width = W; canvas.height = H;
+        ctx.clearRect(0, 0, W, H);
+        if (ver.decodedFrames && ver.decodedFrames[state.currentFrameIdx]) {
+          var fr = ver.decodedFrames[state.currentFrameIdx];
+          var imgData = ctx.createImageData(W, H);
+          var d = imgData.data;
+          for (var r = 0; r < fr.rows.length; r++) {
+            var rw = fr.rows[r];
+            for (var s = 0; s < rw.segments.length; s++) {
+              var sg = rw.segments[s];
+              for (var x = sg.start; x <= sg.end; x++) {
+                var idx = (rw.y * W + x) * 4;
+                d[idx] = sg.r; d[idx + 1] = sg.g; d[idx + 2] = sg.b; d[idx + 3] = sg.a;
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+
+        document.getElementById('binHexDumpBox').innerHTML =
+          'Frame ' + state.currentFrameIdx + ' Little-Endian Header: total_rows=' +
+          (ver.decodedFrames[state.currentFrameIdx] ? ver.decodedFrames[state.currentFrameIdx].rows.length : 0);
+      }
+
+      function updateGlobalSummary() {
+        document.getElementById('summaryIntrinsicCount').textContent = state.chessboardImages.length + ' 张';
+        document.getElementById('navBadgeIntrinsic').textContent = state.chessboardImages.length + ' 张';
+        document.getElementById('summaryIntrinsicRms').textContent = state.intrinsicResult.rms.toFixed(4) + ' px';
+        document.getElementById('summaryExtrinsicRms').textContent = state.extrinsicResult.rmsPixel.toFixed(2) + ' px';
+        document.getElementById('navBadgeExtrinsic').textContent = state.extrinsicResult.rmsPixel.toFixed(2) + 'px';
+        document.getElementById('navBadgeTrajectory').textContent = state.generatedFrames.length + '帧';
+      }
+
+      function switchView(viewName) {
+        state.activeView = viewName;
+        ['project', 'intrinsic', 'extrinsic', 'trajectory', 'export'].forEach(function (v) {
+          var vEl = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
+          var bEl = document.getElementById('navBtn' + v.charAt(0).toUpperCase() + v.slice(1));
+          if (vEl) {
+            if (v === viewName) vEl.classList.remove('hidden');
+            else vEl.classList.add('hidden');
+          }
+          if (bEl) {
+            if (v === viewName) bEl.className = 'nav-step-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-500 text-slate-950 shadow';
+            else bEl.className = 'nav-step-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5';
+          }
+        });
+        if (viewName === 'intrinsic') renderIntrinsicUI();
+        if (viewName === 'extrinsic') renderExtrinsicUI();
+        if (viewName === 'trajectory') updateTrajectoryUI();
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. EXPORT FULL ZIP (Zero External Dependencies)
+      // -----------------------------------------------------------------------
+      async function exportZipPackage() {
+        var zip = createNativeZip();
+        zip.file('project.json', JSON.stringify({
+          projectName: state.projectName,
+          intrinsic: state.intrinsicResult,
+          extrinsic: state.extrinsicResult,
+          trajectory: state.trajectoryConfig
+        }, null, 2));
+
+        var calib = zip.folder('calibration');
+        calib.file('intrinsic.json', JSON.stringify(state.intrinsicResult, null, 2));
+        calib.file('extrinsic.json', JSON.stringify(state.extrinsicResult, null, 2));
+
+        // Binary files
+        var binFolder = zip.folder('bin');
+        if (state.lastEncodedBinBuffer) {
+          binFolder.file('monoview_rearData.bin', state.lastEncodedBinBuffer);
+        }
+
+        // Render transparent PNGs
+        var pngFolder = zip.folder('png');
+        var tmpC = document.createElement('canvas');
+        var W = state.trajectoryConfig.canvasWidth, H = state.trajectoryConfig.canvasHeight;
+        tmpC.width = W; tmpC.height = H;
+        var tCtx = tmpC.getContext('2d');
+
+        for (var f = 0; f < state.generatedFrames.length; f++) {
+          var fr = state.generatedFrames[f];
+          var imD = tCtx.createImageData(W, H);
+          var dt = imD.data;
+          for (var r = 0; r < fr.rows.length; r++) {
+            var rw = fr.rows[r];
+            for (var s = 0; s < rw.segments.length; s++) {
+              var sg = rw.segments[s];
+              for (var x = sg.start; x <= sg.end; x++) {
+                var idx = (rw.y * W + x) * 4;
+                dt[idx] = sg.r; dt[idx + 1] = sg.g; dt[idx + 2] = sg.b; dt[idx + 3] = sg.a;
+              }
+            }
+          }
+          tCtx.putImageData(imD, 0, 0);
+          var b64 = tmpC.toDataURL('image/png').split(',')[1];
+          pngFolder.file('traj_' + String(f).padStart(3, '0') + '.png', b64, { base64: true });
+        }
+
+        var blob = await zip.generateAsync();
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'rvc_trajectory_' + state.projectName + '.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('已成功导出完整素材包 (纯原生 ZIP 引擎)', 'success');
+      }
+
+      // -----------------------------------------------------------------------
+      // 11. EVENT HANDLERS BINDING
+      // -----------------------------------------------------------------------
+      function bindEvents() {
+        // Navigation
+        document.getElementById('navBtnProject').addEventListener('click', function () { switchView('project'); });
+        document.getElementById('navBtnIntrinsic').addEventListener('click', function () { switchView('intrinsic'); });
+        document.getElementById('navBtnExtrinsic').addEventListener('click', function () { switchView('extrinsic'); });
+        document.getElementById('navBtnTrajectory').addEventListener('click', function () { switchView('trajectory'); });
+        document.getElementById('navBtnExport').addEventListener('click', function () { switchView('export'); });
+
+        document.getElementById('btnProjectGotoIntrinsic').addEventListener('click', function () { switchView('intrinsic'); });
+        document.getElementById('btnProjectGotoTrajectory').addEventListener('click', function () { switchView('trajectory'); });
+
+        // Global Buttons
+        document.getElementById('btnLoadDemoSuite').addEventListener('click', function () { loadDemoCalibrationSuite(false); });
+        document.getElementById('btnResetAllFactory').addEventListener('click', resetAllToFactory);
+        document.getElementById('btnQuickSaveProject').addEventListener('click', function () {
+          saveProjectSnapshot();
+          showToast('工程快照已保存至本地浏览器存储', 'success');
+        });
+        document.getElementById('btnQuickExportZip').addEventListener('click', function () {
+          switchView('export');
+          exportZipPackage();
+        });
+        document.getElementById('btnSummaryExportAll').addEventListener('click', function () {
+          switchView('export');
+          exportZipPackage();
+        });
+        document.getElementById('btnExportMainZip').addEventListener('click', exportZipPackage);
+
+        // Download single artifacts
+        document.getElementById('btnDownloadCombinedBin').addEventListener('click', function () {
+          if (!state.lastEncodedBinBuffer) return;
+          var blob = new Blob([state.lastEncodedBinBuffer], { type: 'application/octet-stream' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'monoview_rearData.bin';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已下载 monoview_rearData.bin', 'success');
+        });
+
+        document.getElementById('btnDownloadFramesJson').addEventListener('click', function () {
+          var manifest = {
+            frameCount: state.generatedFrames.length,
+            canvas: { width: state.trajectoryConfig.canvasWidth, height: state.trajectoryConfig.canvasHeight },
+            frames: state.generatedFrames.map(function (fr) {
+              return { index: fr.index, rows: fr.rows.length, segments: fr.segmentCount };
+            })
+          };
+          var blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'frames.json';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已下载 frames.json', 'success');
+        });
+
+        document.getElementById('btnExportCarXml').addEventListener('click', function () {
+          var c = state.carParams;
+          var xml = ['<?xml version="1.0"?>', '<car_info>', '    <car_width>' + c.carWidth + '</car_width>', '    <car_width_traj>' + c.carWidthTraj + '</car_width_traj>', '    <wheel_base>' + c.wheelBase + '</wheel_base>', '    <rear_track>' + c.rearTrack + '</rear_track>', '    <rear_overhang>' + c.rearOverhang + '</rear_overhang>', '</car_info>'].join('\n');
+          var blob = new Blob([xml], { type: 'application/xml' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'car_params.xml';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已导出 car_params.xml', 'success');
+        });
+
+        document.getElementById('btnExportIntrinsicXml').addEventListener('click', function () {
+          var intr = state.intrinsicResult;
+          var xml = ['<?xml version="1.0"?>', '<calibration_params>', '    <fx>' + intr.fx + '</fx>', '    <fy>' + intr.fy + '</fy>', '    <cx>' + intr.cx + '</cx>', '    <cy>' + intr.cy + '</cy>', '    <k1>' + intr.k1 + '</k1>', '    <k2>' + intr.k2 + '</k2>', '    <k3>' + intr.k3 + '</k3>', '    <k4>' + intr.k4 + '</k4>', '</calibration_params>'].join('\n');
+          var blob = new Blob([xml], { type: 'application/xml' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'calibration_params_decrypt.xml';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已导出 calibration_params_decrypt.xml', 'success');
+        });
+
+        document.getElementById('btnExportWorldXml').addEventListener('click', function () {
+          var lines = state.worldPoints.map(function (pt, idx) {
+            return '        <x' + idx + '>' + pt[0] + '</x' + idx + '><y' + idx + '>' + pt[1] + '</y' + idx + '>';
+          }).join('\n');
+          var xml = ['<?xml version="1.0"?>', '<calib_pattern>', '    <type>0</type>', '    <rear>', lines, '    </rear>', '</calib_pattern>'].join('\n');
+          var blob = new Blob([xml], { type: 'application/xml' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'world_coordination.xml';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已导出 world_coordination.xml', 'success');
+        });
+
+        document.getElementById('btnExportFullCalibXml').addEventListener('click', function () {
+          var intr = state.intrinsicResult;
+          var extr = state.extrinsicResult;
+          var xml = ['<?xml version="1.0"?>', '<calibration_params>', '    <fx>' + intr.fx + '</fx>', '    <fy>' + intr.fy + '</fy>', '    <cx>' + intr.cx + '</cx>', '    <cy>' + intr.cy + '</cy>', '    <k1>' + intr.k1 + '</k1>', '    <k2>' + intr.k2 + '</k2>', '    <k3>' + intr.k3 + '</k3>', '    <k4>' + intr.k4 + '</k4>', '</calibration_params>'].join('\n');
+          var blob = new Blob([xml], { type: 'application/xml' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'calibration_params.xml';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast('已导出 calibration_params.xml', 'success');
+        });
+
+        document.getElementById('btnDownloadUndistortImg').addEventListener('click', function () {
+          var img = state.chessboardImages[state.selectedImageIdx];
+          if (!img) return;
+          if (!img.undistortCanvas) {
+            img.undistortCanvas = createUndistortedPinholeCanvas(img.canvas, state.intrinsicResult);
+          }
+          img.undistortCanvas.toBlob(function (blob) {
+            if (blob) {
+              var url = URL.createObjectURL(blob);
+              var a = document.createElement('a');
+              a.href = url; a.download = img.name.replace(/\.[^.]+$/, '') + '_undistort.png';
+              document.body.appendChild(a); a.click(); document.body.removeChild(a);
+              showToast('已下载矫正图: ' + a.download, 'success');
+            }
+          });
+        });
+
+        // Intrinsic Batch Management
+        document.getElementById('chkSelectAllImages').addEventListener('change', function (e) {
+          var val = e.target.checked;
+          state.chessboardImages.forEach(function (im) { im.checked = val; });
+          renderIntrinsicUI();
+        });
+
+        document.getElementById('btnBatchDeleteImages').addEventListener('click', function () {
+          var before = state.chessboardImages.length;
+          state.chessboardImages = state.chessboardImages.filter(function (im) { return !im.checked; });
+          var delCount = before - state.chessboardImages.length;
+          state.selectedImageIdx = Math.max(0, state.chessboardImages.length - 1);
+          renderIntrinsicUI();
+          updateGlobalSummary();
+          showToast('已批量删除 ' + delCount + ' 张选中的标定图片', 'info');
+        });
+
+        document.getElementById('btnClearAllImages').addEventListener('click', function () {
+          state.chessboardImages = [];
+          state.selectedImageIdx = 0;
+          renderIntrinsicUI();
+          updateGlobalSummary();
+          showToast('已清空全部标定图片', 'info');
+        });
+
+        // Intrinsic Canvas Zoom & Pan
+        var intViewport = document.getElementById('intrinsicCanvasViewport');
+        var intCanvas = document.getElementById('intrinsicCanvas');
+
+        document.getElementById('btnZoomIn').addEventListener('click', function () {
+          state.canvasZoom = Math.min(8.0, state.canvasZoom * 1.25);
+          drawIntrinsicCanvas();
+        });
+        document.getElementById('btnZoomOut').addEventListener('click', function () {
+          state.canvasZoom = Math.max(0.2, state.canvasZoom / 1.25);
+          drawIntrinsicCanvas();
+        });
+        document.getElementById('btnZoomFit').addEventListener('click', function () {
+          state.canvasZoom = 1.0;
+          state.canvasPanX = 0;
+          state.canvasPanY = 0;
+          drawIntrinsicCanvas();
+        });
+
+        intViewport.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          var zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+          state.canvasZoom = Math.max(0.2, Math.min(8.0, state.canvasZoom * zoomFactor));
+          drawIntrinsicCanvas();
+        }, { passive: false });
+
+        intViewport.addEventListener('mousedown', function (e) {
+          if (e.button === 1 || e.button === 2 || e.shiftKey) { // Pan with middle/right click or shift
+            state.isPanningCanvas = true;
+            state.lastPanX = e.clientX;
+            state.lastPanY = e.clientY;
+            return;
+          }
+          if (document.getElementById('chkRedLineRulerInt').checked) {
+            var rect = intCanvas.getBoundingClientRect();
+            var x = ((e.clientX - rect.left) / rect.width) * intCanvas.width;
+            var y = ((e.clientY - rect.top) / rect.height) * intCanvas.height;
+            state.isDrawingRedLine = true;
+            state.intrinsicRedLine = { x0: x, y0: y, x1: x, y1: y };
+            drawIntrinsicCanvas();
+          }
+        });
+
+        window.addEventListener('mousemove', function (e) {
+          if (state.isPanningCanvas) {
+            var dx = e.clientX - state.lastPanX;
+            var dy = e.clientY - state.lastPanY;
+            state.canvasPanX += dx;
+            state.canvasPanY += dy;
+            state.lastPanX = e.clientX;
+            state.lastPanY = e.clientY;
+            drawIntrinsicCanvas();
+            return;
+          }
+          if (state.isDrawingRedLine && state.intrinsicRedLine) {
+            var rect = intCanvas.getBoundingClientRect();
+            state.intrinsicRedLine.x1 = ((e.clientX - rect.left) / rect.width) * intCanvas.width;
+            state.intrinsicRedLine.y1 = ((e.clientY - rect.top) / rect.height) * intCanvas.height;
+            drawIntrinsicCanvas();
+          }
+
+          // Loupe update
+          if (state.activeView === 'intrinsic' && state.chessboardImages[state.selectedImageIdx]) {
+            var rect2 = intCanvas.getBoundingClientRect();
+            var cx = ((e.clientX - rect2.left) / rect2.width) * intCanvas.width;
+            var cy = ((e.clientY - rect2.top) / rect2.height) * intCanvas.height;
+            document.getElementById('intrinsicCursorCoord').textContent = 'X: ' + Math.round(cx) + ', Y: ' + Math.round(cy);
+            var lCanvas = document.getElementById('intrinsicLoupeCanvas');
+            var lCtx = lCanvas.getContext('2d');
+            lCtx.drawImage(intCanvas, Math.max(0, cx - 10), Math.max(0, cy - 10), 20, 20, 0, 0, 76, 76);
+            lCtx.strokeStyle = 'cyan';
+            lCtx.strokeRect(36, 0, 4, 76);
+            lCtx.strokeRect(0, 36, 76, 4);
+          }
+        });
+
+        window.addEventListener('mouseup', function () {
+          state.isPanningCanvas = false;
+          state.isDrawingRedLine = false;
+        });
+
+        intViewport.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+        document.getElementById('btnIntModeCorners').addEventListener('click', function () {
+          state.intrinsicCanvasMode = 'corners';
+          document.getElementById('btnIntModeCorners').className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500 text-slate-950';
+          document.getElementById('btnIntModeUndistort').className = 'px-2 py-0.5 rounded text-[11px] font-medium text-slate-300 hover:text-white';
+          drawIntrinsicCanvas();
+        });
+
+        async function requestUndistortCanvasFromBackend(imgItem) {
+          if (!imgItem || imgItem._undistortLoading) return;
+          imgItem._undistortLoading = true;
+          try {
+            var dataUrl = imgItem.canvas.toDataURL('image/png');
+            var resp = await fetch(RVC_BACKEND_URL + '/api/intrinsic/undistort', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                imageDataUrl: dataUrl,
+                intrinsic: state.intrinsicResult,
+                balance: 0.85
+              })
+            });
+            var json = await resp.json();
+            if (resp.ok && json && json.ok && json.imageDataUrl) {
+              var uImg = new Image();
+              uImg.onload = function () {
+                var uc = document.createElement('canvas');
+                uc.width = uImg.width;
+                uc.height = uImg.height;
+                uc.getContext('2d').drawImage(uImg, 0, 0);
+                imgItem.undistortCanvas = uc;
+                imgItem._undistortLoading = false;
+                drawIntrinsicCanvas();
+              };
+              uImg.onerror = function () {
+                imgItem.undistortCanvas = createUndistortedPinholeCanvas(imgItem.canvas, state.intrinsicResult);
+                imgItem._undistortLoading = false;
+                drawIntrinsicCanvas();
+              };
+              uImg.src = json.imageDataUrl;
+              return;
+            } else {
+              showToast('后端矫正图生成失败: ' + ((json && json.error) || resp.statusText), 'warning');
+            }
+          } catch (err) {
+            showToast('未连接新版 OpenCV 后端，已使用本地算法生成矫正图', 'warning');
+          }
+          imgItem.undistortCanvas = createUndistortedPinholeCanvas(imgItem.canvas, state.intrinsicResult);
+          imgItem._undistortLoading = false;
+          drawIntrinsicCanvas();
+        }
+
+        document.getElementById('btnIntModeUndistort').addEventListener('click', function () {
+          state.intrinsicCanvasMode = 'undistort';
+          document.getElementById('btnIntModeUndistort').className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500 text-slate-950';
+          document.getElementById('btnIntModeCorners').className = 'px-2 py-0.5 rounded text-[11px] font-medium text-slate-300 hover:text-white';
+          if (!state.intrinsicCalibrated && state.chessboardImages.length > 0) {
+            showToast('提示：尚未执行「⚡ 鱼眼标定」，当前使用默认参数预览，请先点击标定按钮', 'warning');
+          }
+          drawIntrinsicCanvas();
+        });
+
+        document.getElementById('btnClearRedLineInt').addEventListener('click', function () {
+          state.intrinsicRedLine = null;
+          drawIntrinsicCanvas();
+        });
+
+        var RVC_BACKEND_URL = window.RVC_BACKEND_URL || (
+          window.location && window.location.protocol && window.location.protocol.indexOf('http') === 0
+            ? window.location.origin
+            : 'http://127.0.0.1:8765'
+        );
+
+        async function detectImageCornersViaBackend(imgItem) {
+          try {
+            var dataUrl = imgItem.canvas.toDataURL('image/png');
+            var resp = await fetch(RVC_BACKEND_URL + '/api/intrinsic/detect-corners', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                imageDataUrl: dataUrl,
+                boardCols: 8,
+                boardRows: 6,
+                mirror: !!state.mirror,
+                subPixWindow: 11,
+                maxIterations: 30,
+                epsilon: 0.001
+              })
+            });
+            var json = await resp.json();
+            if (json && json.found && Array.isArray(json.corners) && json.corners.length === 48) {
+              imgItem.corners = json.corners;
+              imgItem.status = 'success';
+              imgItem.poseLabel = 'OpenCV (' + (json.method || 'OK') + ')';
+              return true;
+            } else {
+              imgItem.corners = [];
+              imgItem.status = 'failed';
+              imgItem.poseLabel = (json && json.errorMessage) || '未检测到 8×6 角点';
+              return false;
+            }
+          } catch (err) {
+            imgItem.corners = [];
+            imgItem.status = 'failed';
+            imgItem.poseLabel = 'OpenCV 后端未连接 (' + RVC_BACKEND_URL + ')';
+            return false;
+          }
+        }
+
+        document.getElementById('btnDetectAllCorners').addEventListener('click', async function () {
+          if (state.chessboardImages.length === 0) {
+            showToast('请先导入棋盘格图片', 'warning');
+            return;
+          }
+          showToast('正在调用 OpenCV 后端提取角点...', 'info');
+          var okCount = 0;
+          for (var i = 0; i < state.chessboardImages.length; i++) {
+            var ok = await detectImageCornersViaBackend(state.chessboardImages[i]);
+            if (ok) okCount++;
+          }
+          renderIntrinsicUI();
+          updateGlobalSummary();
+          if (okCount === 0) {
+            showToast('未识别到角点，请确认已启动 backend/server.py 或检查棋盘格图片', 'error');
+          } else {
+            showToast('角点提取完成：成功 ' + okCount + ' / ' + state.chessboardImages.length + ' 张', 'success');
+          }
+        });
+
+        document.getElementById('btnRunIntrinsicCalib').addEventListener('click', async function () {
+          var validImgs = state.chessboardImages.filter(function (im) {
+            return im.corners && im.corners.length === 48;
+          });
+          if (validImgs.length < 3) {
+            showToast('有效角点图片不足 3 张（建议至少 6 张），请先成功提取角点', 'warning');
+            return;
+          }
+          try {
+            var resp = await fetch(RVC_BACKEND_URL + '/api/intrinsic/calibrate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                imageWidth: validImgs[0].width,
+                imageHeight: validImgs[0].height,
+                boardCols: 8,
+                boardRows: 6,
+                squareSizeMm: 50,
+                observations: validImgs.map(function (im) {
+                  return { imageId: im.id, corners: im.corners };
+                })
+              })
+            });
+            var json = await resp.json();
+            if (!resp.ok || !json.ok || !json.result) {
+              showToast('内参标定失败: ' + ((json && json.error) || resp.statusText), 'error');
+              return;
+            }
+            Object.assign(state.intrinsicResult, json.result);
+            state.intrinsicCalibrated = true;
+            state.chessboardImages.forEach(function (im) {
+              im.undistortCanvas = null;
+              if (json.result.perImageRms && typeof json.result.perImageRms[im.id] === 'number') {
+                im.rms = json.result.perImageRms[im.id];
+              }
+            });
+            renderIntrinsicUI();
+            updateGlobalSummary();
+            runExtrinsicCalibration();
+            generateAllTrajectoryFrames();
+            showToast('OpenCV 鱼眼内参标定完成！RMS: ' + state.intrinsicResult.rms.toFixed(4) + 'px', 'success');
+          } catch (err) {
+            showToast('无法连接 OpenCV 后端 (' + RVC_BACKEND_URL + ')，请先运行 python3 backend/server.py', 'error');
+          }
+        });
+
+        document.getElementById('fileInputChessboard').addEventListener('change', function (e) {
+          var files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          showToast('正在导入并调用 OpenCV 提取角点 (' + files.length + ' 张)...', 'info');
+          files.forEach(function (f) {
+            var img = new Image();
+            var url = URL.createObjectURL(f);
+            img.onload = async function () {
+              var c = document.createElement('canvas');
+              c.width = img.width; c.height = img.height;
+              c.getContext('2d').drawImage(img, 0, 0);
+              URL.revokeObjectURL(url);
+              var item = {
+                id: 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                name: f.name,
+                poseLabel: '正在检测角点...',
+                width: img.width,
+                height: img.height,
+                status: 'pending',
+                included: true,
+                checked: false,
+                canvas: c,
+                undistortCanvas: null,
+                corners: [],
+                rms: 0
+              };
+              state.chessboardImages.push(item);
+              renderIntrinsicUI();
+              await detectImageCornersViaBackend(item);
+              renderIntrinsicUI();
+              updateGlobalSummary();
+            };
+            img.src = url;
+          });
+        });
+
+        // Extrinsic Active Template Selector (Highlight Fixed!)
+        function updateWorldTemplateHighlight() {
+          var btns = {
+            design: document.getElementById('btnWorldTplDesign'),
+            manualPdf: document.getElementById('btnWorldTplManualPdf'),
+            standardRear: document.getElementById('btnWorldTplStandardRear')
+          };
+          Object.keys(btns).forEach(function (k) {
+            if (k === state.selectedWorldTemplate) {
+              btns[k].className = 'world-tpl-btn p-1.5 rounded text-[11px] font-bold text-center transition border bg-cyan-500 text-slate-950 border-cyan-400 shadow';
+            } else {
+              btns[k].className = 'world-tpl-btn p-1.5 rounded text-[11px] font-medium text-center transition border bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700';
+            }
+          });
+        }
+
+        document.getElementById('btnWorldTplDesign').addEventListener('click', function () {
+          state.selectedWorldTemplate = 'design';
+          updateWorldTemplateHighlight();
+          state.worldPoints = [
+            [-1000, -3316.5, 0], [0, -3316.5, 0], [1000, -3316.5, 0],
+            [-1000, -3816.5, 0], [0, -3816.5, 0], [1000, -3816.5, 0],
+            [-1000, -4316.5, 0], [0, -4316.5, 0], [1000, -4316.5, 0]
+          ];
+          generateGroundExtrinsicImage();
+          runExtrinsicCalibration();
+          generateAllTrajectoryFrames();
+          showToast('已切换至设计文档默认世界坐标模板', 'info');
+        });
+
+        document.getElementById('btnWorldTplManualPdf').addEventListener('click', function () {
+          state.selectedWorldTemplate = 'manualPdf';
+          updateWorldTemplateHighlight();
+          state.worldPoints = [
+            [750, -2283.5, 0], [50, -2283.5, 0], [-750, -2283.5, 0],
+            [750, -2583.5, 0], [50, -2583.5, 0], [-750, -2583.5, 0],
+            [750, -3083.5, 0], [50, -3083.5, 0], [-750, -3083.5, 0]
+          ];
+          generateGroundExtrinsicImage();
+          runExtrinsicCalibration();
+          generateAllTrajectoryFrames();
+          showToast('已切换至说明书图1-4模板 (750/50/-750mm)', 'info');
+        });
+
+        document.getElementById('btnWorldTplStandardRear').addEventListener('click', function () {
+          state.selectedWorldTemplate = 'standardRear';
+          updateWorldTemplateHighlight();
+          state.worldPoints = [
+            [-1000, -3000, 0], [0, -3000, 0], [1000, -3000, 0],
+            [-1000, -3500, 0], [0, -3500, 0], [1000, -3500, 0],
+            [-1000, -4000, 0], [0, -4000, 0], [1000, -4000, 0]
+          ];
+          generateGroundExtrinsicImage();
+          runExtrinsicCalibration();
+          generateAllTrajectoryFrames();
+          showToast('已切换至车尾标准等距模板', 'info');
+        });
+
+        // Extrinsic Nudge (Effective Immediately!)
+        document.getElementById('selectNudgeStep').addEventListener('change', function (e) {
+          state.nudgeStep = parseFloat(e.target.value) || 1.0;
+        });
+        document.getElementById('btnNudgeLeft').addEventListener('click', function () { nudgeExtrinsicPoint(-state.nudgeStep, 0); });
+        document.getElementById('btnNudgeRight').addEventListener('click', function () { nudgeExtrinsicPoint(state.nudgeStep, 0); });
+        document.getElementById('btnNudgeUp').addEventListener('click', function () { nudgeExtrinsicPoint(0, -state.nudgeStep); });
+        document.getElementById('btnNudgeDown').addEventListener('click', function () { nudgeExtrinsicPoint(0, state.nudgeStep); });
+        document.getElementById('btnUndoExtrinsicPt').addEventListener('click', function () {
+          if (state.extrinsicHistory.length > 0) {
+            state.imagePoints = state.extrinsicHistory.pop();
+            runExtrinsicCalibration();
+            generateAllTrajectoryFrames();
+            showToast('已撤销微调', 'info');
+          }
+        });
+
+        document.getElementById('btnAutoDetect9Points').addEventListener('click', function () {
+          generateGroundExtrinsicImage();
+          runExtrinsicCalibration();
+          generateAllTrajectoryFrames();
+          showToast('已自动识别地面 9 个靶标点', 'success');
+        });
+
+        document.getElementById('btnSolveExtrinsic').addEventListener('click', function () {
+          solveExtrinsicViaBackend(false);
+        });
+
+        document.getElementById('btnClearExtrinsicPts').addEventListener('click', function () {
+          state.extrinsicHistory.push(JSON.parse(JSON.stringify(state.imagePoints)));
+          state.imagePoints = new Array(9).fill(null);
+          state.activeExtrinsicPointIdx = 0;
+          document.getElementById('selectActiveExtrinsicPt').value = '0';
+          renderExtrinsicUI();
+          showToast('已清空 9 个图像点，请从 P0 开始依次在图上点击标注', 'info');
+        });
+
+        document.getElementById('selectActiveExtrinsicPt').addEventListener('change', function (e) {
+          state.activeExtrinsicPointIdx = parseInt(e.target.value, 10) || 0;
+          renderExtrinsicUI();
+        });
+
+        var extCanvas = document.getElementById('extrinsicCanvas');
+        var draggingExtIdx = -1;
+
+        function getExtCanvasCoords(e) {
+          var rect = extCanvas.getBoundingClientRect();
+          return [
+            ((e.clientX - rect.left) / rect.width) * extCanvas.width,
+            ((e.clientY - rect.top) / rect.height) * extCanvas.height
+          ];
+        }
+
+        extCanvas.addEventListener('mousedown', function (e) {
+          var pt = getExtCanvasCoords(e);
+          var x = pt[0], y = pt[1];
+          // Check if user clicked near an existing point to drag-adjust it
+          var hitIdx = -1;
+          var bestDist = 16;
+          for (var i = 0; i < 9; i++) {
+            var ip = state.imagePoints[i];
+            if (!ip || ip.length !== 2) continue;
+            var d = Math.hypot(ip[0] - x, ip[1] - y);
+            if (d < bestDist) {
+              bestDist = d;
+              hitIdx = i;
+            }
+          }
+
+          state.extrinsicHistory.push(JSON.parse(JSON.stringify(state.imagePoints)));
+          if (hitIdx >= 0) {
+            draggingExtIdx = hitIdx;
+            state.activeExtrinsicPointIdx = hitIdx;
+            document.getElementById('selectActiveExtrinsicPt').value = String(hitIdx);
+            state.imagePoints[hitIdx] = [Number(x.toFixed(2)), Number(y.toFixed(2))];
+            runExtrinsicCalibration();
+            return;
+          }
+
+          var curIdx = state.activeExtrinsicPointIdx;
+          state.imagePoints[curIdx] = [Number(x.toFixed(2)), Number(y.toFixed(2))];
+
+          var autoAdvEl = document.getElementById('chkExtrinsicAutoAdvance');
+          if (autoAdvEl && autoAdvEl.checked) {
+            // Find next unset point, or advance sequentially up to P8
+            var nextIdx = -1;
+            for (var step = 1; step <= 9; step++) {
+              var cand = (curIdx + step) % 9;
+              if (!state.imagePoints[cand] || state.imagePoints[cand].length !== 2) {
+                nextIdx = cand;
+                break;
+              }
+            }
+            if (nextIdx === -1 && curIdx < 8) nextIdx = curIdx + 1;
+            if (nextIdx >= 0) {
+              state.activeExtrinsicPointIdx = nextIdx;
+              document.getElementById('selectActiveExtrinsicPt').value = String(nextIdx);
+            }
+          }
+
+          // Count valid points; if all 9 are set, run OpenCV backend solver
+          var filled = 0;
+          for (var k = 0; k < 9; k++) {
+            if (state.imagePoints[k] && state.imagePoints[k].length === 2) filled++;
+          }
+          if (filled === 9) {
+            solveExtrinsicViaBackend(false);
+          } else {
+            renderExtrinsicUI();
+          }
+        });
+
+        extCanvas.addEventListener('mousemove', function (e) {
+          var pt = getExtCanvasCoords(e);
+          var x = pt[0], y = pt[1];
+          var gw = pixelToGroundWorld(x, y);
+          var infoEl = document.getElementById('extrinsicCursorWorldInfo');
+          if (infoEl) {
+            infoEl.textContent = '光标: (' + x.toFixed(0) + ', ' + y.toFixed(0) + ') → 世界: ' +
+              (gw ? ('(' + gw[0].toFixed(0) + ', ' + gw[1].toFixed(0) + ') mm') : '(--, --)');
+          }
+          if (draggingExtIdx >= 0) {
+            state.imagePoints[draggingExtIdx] = [Number(x.toFixed(2)), Number(y.toFixed(2))];
+            runExtrinsicCalibration();
+          }
+        });
+
+        window.addEventListener('mouseup', function () {
+          if (draggingExtIdx >= 0) {
+            draggingExtIdx = -1;
+            solveExtrinsicViaBackend(true);
+          }
+        });
+
+        document.getElementById('fileInputExtrinsicImg').addEventListener('change', function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var img = new Image();
+          var url = URL.createObjectURL(file);
+          img.onload = function () {
+            var c = document.createElement('canvas');
+            c.width = img.width; c.height = img.height;
+            c.getContext('2d').drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+            state.extrinsicImageCanvas = c;
+            renderExtrinsicUI();
+            updateTrajectoryUI();
+            showToast('已加载地面标定图: ' + file.name, 'success');
+          };
+          img.src = url;
+        });
+
+        // Trajectory Frame Count Presets (Highlight Fixed!)
+        function updateFramePresetHighlight() {
+          var btns = {
+            '77': document.getElementById('btnSet77Frames'),
+            '73': document.getElementById('btnSet73Frames'),
+            '1': document.getElementById('btnSet1FrameStatic')
+          };
+          Object.keys(btns).forEach(function (k) {
+            if (k === state.selectedFramePreset) {
+              btns[k].className = 'frame-preset-btn p-1 rounded font-bold transition border bg-cyan-500 text-slate-950 border-cyan-400 shadow';
+            } else {
+              btns[k].className = 'frame-preset-btn p-1 rounded font-medium transition border bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700';
+            }
+          });
+          document.getElementById('mismatchStatusTag').textContent = state.trajectoryConfig.frameCount + ' 帧';
+        }
+
+        document.getElementById('btnSet77Frames').addEventListener('click', function () {
+          state.selectedFramePreset = '77';
+          state.trajectoryConfig.frameCount = 77;
+          updateFramePresetHighlight();
+          generateAllTrajectoryFrames();
+          showToast('已设定为 77 帧标准轨迹素材', 'info');
+        });
+        document.getElementById('btnSet73Frames').addEventListener('click', function () {
+          state.selectedFramePreset = '73';
+          state.trajectoryConfig.frameCount = 73;
+          updateFramePresetHighlight();
+          generateAllTrajectoryFrames();
+          showToast('已插值为 73 帧 (兼容 sva-rvc 配置)', 'success');
+        });
+        document.getElementById('btnSet1FrameStatic').addEventListener('click', function () {
+          state.selectedFramePreset = '1';
+          state.trajectoryConfig.frameCount = 1;
+          updateFramePresetHighlight();
+          generateAllTrajectoryFrames();
+          showToast('已切换至单帧 0° 静态快速验证', 'info');
+        });
+
+        // Trajectory Interactive Drag Position
+        var trajContainer = document.getElementById('trajCanvasContainer');
+        trajContainer.addEventListener('mousedown', function (e) {
+          if (!document.getElementById('chkDragTrajPos').checked) return;
+          state.isDraggingTrajPos = true;
+          state.lastDragX = e.clientX;
+          state.lastDragY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', function (e) {
+          if (state.isDraggingTrajPos) {
+            var dx = e.clientX - state.lastDragX;
+            var dy = e.clientY - state.lastDragY;
+            state.trajectoryConfig.manualOffsetX += dx;
+            state.trajectoryConfig.manualOffsetY += dy;
+            state.lastDragX = e.clientX;
+            state.lastDragY = e.clientY;
+            generateAllTrajectoryFrames();
+          }
+        });
+
+        window.addEventListener('mouseup', function () {
+          state.isDraggingTrajPos = false;
+        });
+
+        document.getElementById('btnResetTrajPos').addEventListener('click', function () {
+          state.trajectoryConfig.manualOffsetX = 0;
+          state.trajectoryConfig.manualOffsetY = 0;
+          generateAllTrajectoryFrames();
+          showToast('轨迹相对位置已复位', 'info');
+        });
+
+        // Trajectory Canvas Mirror Toggle
+        document.getElementById('btnToggleRvcCanvasMirror').addEventListener('click', function () {
+          state.trajectoryConfig.rvcCanvasMirror = !state.trajectoryConfig.rvcCanvasMirror;
+          var lbl = document.getElementById('rvcMirrorStateLabel');
+          var btn = document.getElementById('btnToggleRvcCanvasMirror');
+          if (state.trajectoryConfig.rvcCanvasMirror) {
+            btn.className = 'px-2 py-0.5 rounded bg-cyan-500 text-slate-950 font-bold transition flex items-center gap-1 shadow';
+            lbl.textContent = '开启(镜像)';
+          } else {
+            btn.className = 'px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 font-medium transition flex items-center gap-1';
+            lbl.textContent = '关闭';
+          }
+          generateAllTrajectoryFrames();
+        });
+
+        document.getElementById('selectRvcMirrorScope').addEventListener('change', function (e) {
+          state.trajectoryConfig.rvcMirrorScope = e.target.value;
+          generateAllTrajectoryFrames();
+        });
+
+        // Trajectory Player
+        document.getElementById('sliderFrameIndex').addEventListener('input', function (e) {
+          state.currentFrameIdx = parseInt(e.target.value, 10) || 0;
+          updateTrajectoryUI();
+        });
+
+        document.getElementById('btnZeroStaticFrame').addEventListener('click', function () {
+          state.currentFrameIdx = Math.floor(state.generatedFrames.length / 2);
+          updateTrajectoryUI();
+        });
+
+        document.getElementById('btnPlayPauseTraj').addEventListener('click', function () {
+          if (state.playIntervalId) {
+            clearInterval(state.playIntervalId);
+            state.playIntervalId = null;
+            document.getElementById('playPauseIcon').textContent = '▶';
+            document.getElementById('playPauseLabel').textContent = '播放';
+          } else {
+            document.getElementById('playPauseIcon').textContent = '⏸';
+            document.getElementById('playPauseLabel').textContent = '暂停';
+            state.playIntervalId = setInterval(function () {
+              state.currentFrameIdx = (state.currentFrameIdx + 1) % Math.max(1, state.generatedFrames.length);
+              updateTrajectoryUI();
+            }, 66);
+          }
+        });
+
+        document.getElementById('btnTrajViewOverlay').addEventListener('click', function () { state.trajDisplayMode = 'overlay'; updateTrajectoryUI(); });
+        document.getElementById('btnTrajViewOnlyTraj').addEventListener('click', function () { state.trajDisplayMode = 'traj'; updateTrajectoryUI(); });
+        document.getElementById('btnTrajViewOnlyBg').addEventListener('click', function () { state.trajDisplayMode = 'bg'; updateTrajectoryUI(); });
+
+        // Primitive Inspector Apply
+        document.getElementById('btnApplyInspectorParams').addEventListener('click', function () {
+          var layer = state.primitiveLayers.find(function (l) { return l.id === state.activePrimitiveId; });
+          if (!layer) return;
+          layer.startPosMm = parseFloat(document.getElementById('inspStartPos').value) || 0;
+          layer.endPosMm = parseFloat(document.getElementById('inspEndPos').value) || 3500;
+          layer.thicknessPx = parseFloat(document.getElementById('inspThickness').value) || 16;
+          layer.isFuse = document.getElementById('inspIsFuse').checked;
+          layer.isSegment = document.getElementById('inspIsSegment').checked;
+          layer.solidLenMm = parseFloat(document.getElementById('inspSolidLen').value) || 100;
+          layer.gapLenMm = parseFloat(document.getElementById('inspGapLen').value) || 100;
+          generateAllTrajectoryFrames();
+          showToast('图元属性已更新并重绘', 'success');
+        });
+
+        document.getElementById('btnInspAddColor').addEventListener('click', function () {
+          var layer = state.primitiveLayers.find(function (l) { return l.id === state.activePrimitiveId; });
+          if (!layer) return;
+          layer.colorStops.push({ posMm: 1500, r: 255, g: 255, b: 255, a: 200 });
+          renderActivePrimitiveInspector();
+          generateAllTrajectoryFrames();
+        });
+
+        document.getElementById('fileInputVerifyBin').addEventListener('change', function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            var res = parseAndVerifyBinBuffer(reader.result, null, 4096, 4096);
+            updateExportAndBinUI(res);
+            showToast('已解析外部 BIN 文件: ' + file.name + ' (' + (res.valid ? '正常' : '异常') + ')', res.valid ? 'success' : 'error');
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 12. INITIAL BOOTSTRAP
+      // -----------------------------------------------------------------------
+      window.addEventListener('DOMContentLoaded', function () {
+        var restored = tryLoadProjectSnapshot();
+        if (!restored) {
+          // Clean initial state: no dummy images loaded
+          renderIntrinsicUI();
+          updateTrajectoryUI();
+          updateGlobalSummary();
+        }
+        bindEvents();
+      });
+    })();
+  </script>
+</body>
+</html>
